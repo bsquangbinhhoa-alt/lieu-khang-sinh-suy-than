@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liều kháng sinh suy thận</title>
+<meta name="theme-color" content="#7a1f2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Liều KS suy thận">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+
+<style>
+/* VOICE clinical work tool, calm and exact, for ward doctors
+   IDEA a pharmacy dosing card: patient strip on top, the drug's CrCl ruler, the dose printed large
+   PICTURE the CrCl ruler: the selected drug's dose bands laid on 0–130 mL/min with the patient's marker
+   COLOUR white ground, kidney maroon #7a1f2b as the field, ink near-black, blue #1d5fd1 for "this patient", amber-red for cautions
+   TYPE Be Vietnam Pro (Vietnamese-native) for everything, weights for hierarchy
+   LAYOUT laptop: inputs panel left, result + ruler right; drug card full width below; phone: inputs, result (sticky), drug */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#151012);--ink:light-dark(#1b1416,#f3ecee);--mute:light-dark(#6b5c60,#b7a7ab);--line:light-dark(#e6dcde,#3a2d31);--panel:light-dark(#faf6f6,#1e1719);--kid:light-dark(#7a1f2b,#8e2c39);--kidsoft:light-dark(#f4e7e9,#2c1b1f);--blue:light-dark(#1d5fd1,#7fa8ff);--bluesoft:light-dark(#e6eefc,#1c2740);--warn:light-dark(#b5420c,#ffab7a);--warnsoft:light-dark(#fdf0e7,#33221a);--ok:light-dark(#1d6b45,#7fd3a6)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;overflow-x:clip}
+.top{background:var(--kid);color:#fff;padding:22px max(4vw,16px) 20px}
+.top h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+.top p{margin:6px 0 0;max-width:70ch;color:#f6dfe3;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;margin-top:22px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel h2,.card h2{margin:0 0 12px;font-size:18px;font-weight:700}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+label:first-of-type{margin-top:0}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-size:15px;min-height:44px;border:0;background:var(--bg);color:var(--ink);cursor:pointer;padding:0 8px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--kid);color:#fff;font-weight:600}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.unit .seg{width:150px}
+.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:18px;align-items:end}
+.big{font-size:clamp(48px,7vw,76px);font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--kid);white-space:nowrap}
+:root[data-theme=dark] .big{color:#f0a3ae}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .big{color:#f0a3ae}}
+.big small{font-size:18px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:6px}
+.k{font-size:14px;color:var(--mute)}
+.v{font-size:22px;font-weight:600;white-space:nowrap}
+.fig{position:relative;height:118px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:24px}
+.picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.dose{margin-top:16px;padding:18px;border-radius:10px;background:var(--bluesoft);border-left:6px solid var(--blue)}
+.dose .k{color:var(--blue);font-weight:600}
+.dose .txt{font-size:clamp(20px,2.4vw,26px);font-weight:700;line-height:1.3;margin-top:4px}
+.flag{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--warnsoft);color:var(--warn);font-size:15px}
+.flag.ok{background:transparent;color:var(--ok);padding:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin-top:14px;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.c{white-space:nowrap;font-weight:600}
+tr.on td{background:var(--bluesoft)}
+tr.on td.c{color:var(--blue)}
+.src{margin:14px 0 0;padding-left:18px;font-size:14px}
+.src a{color:var(--blue);overflow-wrap:anywhere}
+.src li{margin-bottom:6px}
+.bh{margin:18px 0 0;font-size:16px;font-weight:700}
+.dsrc{margin-top:10px;font-size:14px;color:var(--mute)}
+.dsrc a{color:var(--blue)}
+.intl{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.intl summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.note{font-size:15px;margin-top:12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--kid);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--kid);color:#fff}
+.btn:hover{filter:brightness(1.08)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--kidsoft);color:var(--ink);white-space:nowrap}
+.tag.w{background:var(--warnsoft);color:var(--warn)}
+.all td:first-child{font-weight:600;white-space:nowrap}
+.disc{margin:28px 0 36px;padding:16px 18px;border-radius:10px;background:var(--kidsoft);font-size:14px}
+.disc b{display:block;font-size:15px;margin-bottom:4px}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}.picker{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:500}.big small{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){#mk{transition:transform .35s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]&&c.closest('table').rows[0].cells[i].textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <h1>Liều kháng sinh theo chức năng thận</h1>
+  <p>Tính CrCl (Cockcroft-Gault) và eGFR (CKD-EPI 2021), rồi tra liều kháng sinh đã chỉnh theo mức CrCl hoặc phương thức lọc máu, có nguồn cho từng thuốc.</p>
+</header>
+
+<main class="wrap">
+<div class="grid">
+  <section class="panel" aria-label="Thông tin bệnh nhân">
+    <h2>Bệnh nhân</h2>
+    <div class="row2">
+      <div><label for="age">Tuổi (năm)</label><input id="age" type="number" inputmode="numeric" min="18" max="110"></div>
+      <div><label>Giới</label><div class="seg" id="sex"><button type="button" data-v="m">Nam</button><button type="button" data-v="f">Nữ</button></div></div>
+    </div>
+    <div class="row2">
+      <div><label for="wt">Cân nặng (kg)</label><input id="wt" type="number" inputmode="decimal" min="25" max="250" step="0.1"></div>
+      <div><label for="ht">Chiều cao (cm)</label><input id="ht" type="number" inputmode="decimal" min="120" max="220" placeholder="Không bắt buộc"></div>
+    </div>
+    <label for="scr">Creatinin máu</label>
+    <div class="unit"><input id="scr" type="number" inputmode="decimal" min="0" step="0.01"><div class="seg" id="unit"><button type="button" data-v="umol">µmol/L</button><button type="button" data-v="mg">mg/dL</button></div></div>
+    <label for="wb">Cân nặng dùng cho Cockcroft-Gault</label>
+    <select id="wb">
+      <option value="auto">Tự động (IBW / cân nặng hiệu chỉnh nếu có chiều cao)</option>
+      <option value="abw">Cân nặng thực tế</option>
+    </select>
+    <label for="rrt">Lọc máu</label>
+    <select id="rrt">
+      <option value="none">Không lọc máu</option>
+      <option value="hd">Thận nhân tạo ngắt quãng (HD)</option>
+      <option value="pd">Lọc màng bụng (PD/CAPD)</option>
+      <option value="crrt">Lọc máu liên tục (CRRT)</option>
+    </select>
+    <p class="hint">Cockcroft-Gault chỉ đúng khi creatinin ổn định. Trong suy thận cấp đang tiến triển, CrCl tính ra thường cao hơn thực tế.</p>
+  </section>
+
+  <section aria-label="Kết quả chức năng thận">
+    <div class="sticky">
+      <div class="res">
+        <div><div class="k">CrCl Cockcroft-Gault</div><div class="big" id="crcl">–<small>mL/phút</small></div></div>
+        <div><div class="k">eGFR CKD-EPI 2021</div><div class="v" id="egfr">–</div></div>
+        <div><div class="k">Giai đoạn KDIGO (theo eGFR)</div><div class="v" id="stage">–</div></div>
+      </div>
+    </div>
+    <div class="k" id="wused" style="margin-top:10px"></div>
+    <div class="fig" id="fig" aria-label="Thước CrCl với các mức chỉnh liều của thuốc đang chọn"><svg id="ruler" role="img"></svg></div>
+    <div class="k" id="rulercap"></div>
+    <p class="sample" id="sample">Đang hiển thị ví dụ: nam 72 tuổi, 55 kg, creatinin 168 µmol/L. Nhập số liệu bệnh nhân để thay thế.</p>
+  </section>
+</div>
+
+<section class="card" aria-label="Liều kháng sinh">
+  <h2>Kháng sinh</h2>
+  <div class="picker">
+    <div><label for="drug">Chọn thuốc</label><select id="drug"></select></div>
+    <div id="regbox"><label for="reg">Phác đồ liều thường (chức năng thận bình thường)</label><select id="reg"></select></div>
+  </div>
+  <div class="dose">
+    <div class="k" id="dosek">Liều khuyến cáo cho bệnh nhân này</div>
+    <div class="txt" id="dosetxt">–</div>
+    <div class="dsrc" id="dosesrc"></div>
+  </div>
+  <div id="flag"></div>
+  <div id="gother"></div>
+  <h3 class="bh" id="gtitle">Bảng liều</h3>
+  <div class="scroll"><table class="stack" id="bands"><thead><tr><th>CrCl (mL/phút)</th><th>Liều</th></tr></thead><tbody></tbody></table></div>
+  <p class="note" id="note"></p>
+  <div id="srcBw" hidden><h3 class="bh">Cơ sở khuyến cáo</h3><ol class="src" id="srcB"></ol></div>
+  <details id="intl" class="intl">
+    <summary>Tham khảo thêm: nhãn FDA/EMA và hướng dẫn quốc tế</summary>
+    <p class="note" id="itxt"></p>
+    <div class="scroll"><table class="stack" id="ibands"><thead><tr><th>CrCl (mL/phút)</th><th>Liều</th></tr></thead><tbody></tbody></table></div>
+    <ol class="src" id="src"></ol>
+  </details>
+  <div class="actions">
+    <button class="btn pri" type="button" id="copy">Sao chép tóm tắt</button>
+    <button class="btn" type="button" id="reset">Xoá dữ liệu bệnh nhân</button>
+    <span class="k" id="copymsg" aria-live="polite" style="align-self:center"></span>
+  </div>
+</section>
+
+<section class="card" aria-label="Tất cả kháng sinh">
+  <h2>Toàn bộ danh sách cho bệnh nhân này</h2>
+  <p class="k" style="margin:0">Liều theo phác đồ đầu tiên của mỗi thuốc, ưu tiên hướng dẫn BV Lão khoa TW. TL1-2: tờ thông tin sản phẩm (Việt Nam, eMC); TL3: Renal Drug Handbook 2018; TL4: Sanford 2021.</p>
+  <div class="scroll"><table class="stack all" id="alltbl"><thead><tr><th>Thuốc</th><th>Liều cho bệnh nhân này</th><th>Căn cứ</th><th>Ghi chú</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<div class="disc">
+  <b>Công cụ hỗ trợ, không thay thế quyết định lâm sàng.</b>
+  Căn cứ chính là “Hướng dẫn hiệu chỉnh liều kháng sinh trên bệnh nhân suy thận” của Bệnh viện Lão khoa Trung ương (2021, lưu hành nội bộ), tổng hợp từ 4 tài liệu: TL1 tờ thông tin sản phẩm tại Việt Nam, TL2 eMC (Anh), TL3 The Renal Drug Handbook 2018, TL4 Sanford 2021. Liều chính hiển thị là mục đầu tiên phù hợp trong hướng dẫn; các tài liệu còn lại trong hướng dẫn liệt kê ngay bên dưới. Thuốc hoặc phương thức lọc máu mà hướng dẫn không đề cập thì dùng nhãn FDA/EMA và hướng dẫn quốc tế (đối chiếu 12/2026), có ghi rõ. Liều nạp thường giữ nguyên. Với nhiễm khuẩn nặng, MIC cao, béo phì, suy thận cấp đang thay đổi hoặc lọc máu, hãy hội chẩn dược lâm sàng và theo dõi nồng độ thuốc nếu có.
+</div>
+</main>
+
+<script>
+{
+const ND='Không tìm thấy nguồn có liều cụ thể: hội chẩn dược lâm sàng.';
+const NOADJ=(t)=>[[0,'Mọi mức',t||'Không cần chỉnh liều theo chức năng thận.']];
+const U={
+ ein:['https://www.einsteinmed.edu/uploadedFiles/departments/medicine/Divisions/infectious-diseases/Antimicrobial_Stewardship_Program/Renal%20Dosing.pdf','Einstein/Montefiore ASP – Renal Dosing (tham chiếu Sanford Guide)'],
+ ucd:['https://health.ucdavis.edu/media-resources/antibiotic-stewardship/documents/pdfs/guidelines/esrd_abx_dosing.pdf','UC Davis Health – Liều kháng sinh trong HD và CRRT'],
+ unmc:['https://www.unmc.edu/intmed/_documents/id/asp/final_crrt_pirrt_abxrecommendations_2023.pdf','Nebraska Medicine/UNMC – Khuyến cáo kháng sinh trong CRRT 2023 (bảng CVVHD)'],
+ nm:['https://www.unmc.edu/intmed/_documents/id/asp/dose-nm-anti-infective-renal-dosing-guidelines.pdf','Nebraska Medicine – Hướng dẫn chỉnh liều kháng sinh theo thận (người lớn)'],
+ wfu:['https://school.wakehealth.edu/-/media/WakeForest/School/Files/Centers-and-Institutes/CAUSE/Antimicrobial-Dosing.pdf?la=en','Wake Forest CAUSE – Bảng liều kháng sinh người lớn 70 kg'],
+ poly:['https://pmc.ncbi.nlm.nih.gov/articles/PMC7437259','Tsuji BT và cs. – Đồng thuận quốc tế sử dụng polymyxin, Pharmacotherapy 2019']
+};
+const B=(k,t)=>[U[k][1],t,U[k][0]];
+const D=[
+{id:'amc',n:'Amoxicillin/clavulanat (uống)',g:'Penicillin',regs:[{r:'500/125 mg mỗi 8 giờ hoặc 875/125 mg mỗi 12 giờ (viên phóng thích ngay)',b:[[30,'≥30','Không cần chỉnh liều: 500/125 mg mỗi 8 giờ hoặc 875/125 mg mỗi 12 giờ.'],[10,'10–29','500/125 mg mỗi 12 giờ (hoặc 250/125 mg mỗi 12 giờ). Không dùng viên 875 mg.'],[0,'<10','500/125 mg mỗi 24 giờ (hoặc 250/125 mg mỗi 24 giờ). Không dùng viên 875 mg.']],hd:'500/125 mg mỗi 24 giờ, thêm 1 liều trong khi lọc và 1 liều khi kết thúc buổi lọc.',pd:'500/125 mg mỗi 12 giờ.',crrt:ND}],
+ note:'Dạng phóng thích kéo dài chống chỉ định khi CrCl <30 và khi lọc máu.',
+ basis:[['Nhãn FDA Augmentin (qua Drugs.com)','CrCl 10–30: 250–500 mg mỗi 12 giờ; <10: mỗi 24 giờ; HD: mỗi 24 giờ + 1 liều trong và cuối buổi lọc; không dùng viên 875 mg khi CrCl <30.','https://www.drugs.com/dosage/amoxicillin-clavulanate.html'],B('nm','PD: 500/125 mg mỗi 12 giờ.')]},
+{id:'ams',n:'Ampicillin/sulbactam',g:'Penicillin',regs:[{r:'1,5–3 g mỗi 6 giờ',b:[[30,'≥30','1,5–3 g mỗi 6–8 giờ.'],[15,'15–29','1,5–3 g mỗi 12 giờ.'],[0,'<15','1,5–3 g mỗi 24 giờ.']],hd:'1,5–3 g mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'1,5–3 g mỗi 24 giờ.',crrt:'Nạp 3 g, sau đó 1,5–3 g mỗi 8 giờ (CVVHD 1–2 L/giờ; lưu lượng 3–4 L/giờ: mỗi 6 giờ).'}],
+ note:'Liều tính theo tổng ampicillin + sulbactam (tỉ lệ 2:1).',
+ basis:[['Nhãn FDA Unasyn (qua Drugs.com)','CrCl ≥30: mỗi 6–8 giờ; 15–29: mỗi 12 giờ; 5–14: mỗi 24 giờ. Nhãn không có liều cho lọc máu.','https://www.drugs.com/dosage/ampicillin-sulbactam.html'],B('nm','HD và PD: như CrCl <15 (mỗi 24 giờ), ngày lọc cho sau lọc.'),B('ucd','IHD: 1,5–3 g mỗi 12–24 giờ; CVVHD: 1,5–3 g mỗi 8 giờ.'),B('unmc','CVVHD: nạp 3 g, 3 g mỗi 8 giờ (1–2 L/giờ), mỗi 6 giờ (3–4 L/giờ); anuria 3 g mỗi 24 giờ.')]},
+{id:'tzp',n:'Piperacillin/tazobactam',g:'Penicillin + ức chế beta-lactamase',regs:[
+ {r:'Viêm phổi bệnh viện: 4,5 g mỗi 6 giờ',b:[[41,'>40','4,5 g mỗi 6 giờ.'],[20,'20–40','3,375 g mỗi 6 giờ.'],[0,'<20','2,25 g mỗi 6 giờ.']],hd:'2,25 g mỗi 8 giờ, thêm 0,75 g sau mỗi buổi lọc.',pd:'2,25 g mỗi 8 giờ, không cần liều bổ sung.',crrt:'4,5 g mỗi 8 giờ.'},
+ {r:'Các chỉ định khác: 3,375 g mỗi 6 giờ',b:[[41,'>40','3,375 g mỗi 6 giờ.'],[20,'20–40','2,25 g mỗi 6 giờ.'],[0,'<20','2,25 g mỗi 8 giờ.']],hd:'2,25 g mỗi 12 giờ, thêm 0,75 g sau mỗi buổi lọc.',pd:'2,25 g mỗi 12 giờ, không cần liều bổ sung.',crrt:'4,5 g mỗi 8 giờ.'}],
+ note:'Có thể truyền kéo dài theo phác đồ bệnh viện.',
+ basis:[['Nhãn FDA Zosyn (DailyMed), Bảng 1','Các mức CrCl >40 / 20–40 / <20, HD và CAPD như bảng; HD loại 30–40% liều nên bổ sung 0,75 g sau mỗi buổi lọc.','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=8db6bd91-2106-4bfd-8cc8-38aaf1e18d17'],B('ein','CRRT: 4,5 g mỗi 8 giờ.'),B('unmc','CVVHD (truyền kéo dài): 4,5 g mỗi 8 giờ ở mọi lưu lượng.')]},
+{id:'oxa',n:'Oxacillin / cloxacillin',g:'Penicillin kháng tụ cầu',regs:[{r:'1–2 g mỗi 4–6 giờ',b:NOADJ('Không cần chỉnh liều: 1–2 g mỗi 4–6 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Nafcillin/oxacillin: không cần chỉnh liều theo thận.')]},
+{id:'cfz',n:'Cefazolin',g:'Cephalosporin thế hệ 1',regs:[{r:'1–2 g mỗi 8 giờ',b:[[55,'≥55','1–2 g mỗi 8 giờ.'],[35,'35–54','1–2 g mỗi 8 giờ (có thể giãn hơn).'],[11,'11–34','500 mg – 1 g mỗi 12 giờ (50% liều).'],[0,'≤10','500 mg – 1 g mỗi 18–24 giờ (50% liều).']],hd:'1 g mỗi 24 giờ, ngày lọc cho sau buổi lọc; hoặc 2 g – 2 g – 3 g sau mỗi buổi lọc (lịch 3 buổi/tuần).',pd:'500 mg mỗi 12 giờ.',crrt:'Nạp 2 g, sau đó 2 g mỗi 12 giờ.'}],
+ note:'Liều giảm áp dụng sau một liều nạp đủ theo mức độ nhiễm khuẩn.',
+ basis:[['Nhãn FDA cefazolin (qua Drugs.com)','CrCl 35–54: liều thường mỗi ≥8 giờ; 11–34: 50% liều mỗi 12 giờ; ≤10: 50% liều mỗi 18–24 giờ. Không có liều lọc máu.','https://www.drugs.com/dosage/cefazolin.html'],B('ein','HD: 1 g mỗi 24 giờ sau lọc hoặc 2/2/3 g sau lọc; CRRT: 2 g mỗi 12 giờ.'),B('nm','PD: 500 mg mỗi 12 giờ.'),B('unmc','CVVHD nhiễm khuẩn toàn thân: nạp 2 g, 2 g mỗi 12 giờ (1–2 L/giờ).')]},
+{id:'cxm',n:'Cefuroxime (tiêm)',g:'Cephalosporin thế hệ 2',regs:[{r:'750 mg – 1,5 g mỗi 8 giờ',b:[[21,'>20','750 mg – 1,5 g mỗi 8 giờ.'],[10,'10–20','750 mg mỗi 12 giờ.'],[0,'<10','750 mg mỗi 24 giờ.']],hd:'750 mg mỗi 24 giờ; ngày lọc cho liều sau buổi lọc (nhãn: bổ sung 750 mg khi kết thúc lọc).',pd:'750 mg mỗi 24 giờ (như CrCl <10).',crrt:ND}],
+ note:'Dạng uống: CrCl 10–29 dùng liều thường mỗi 24 giờ; <10 mỗi 48 giờ; HD thêm 1 liều sau lọc.',
+ basis:[['Nhãn FDA cefuroxime (qua Drugs.com)','Tiêm: CrCl >20 liều thường; 10–20: 750 mg mỗi 12 giờ; <10: 750 mg mỗi 24 giờ; HD: bổ sung 750 mg cuối buổi lọc.','https://www.drugs.com/dosage/cefuroxime.html'],B('nm','HD và PD: như CrCl <10, ngày lọc cho sau lọc.')]},
+{id:'ctx',n:'Cefotaxime',g:'Cephalosporin thế hệ 3',warn:'Nhãn chỉ có một ngưỡng (CrCl <20: giảm 50% liều). Liều theo từng mức CrCl, HD và CRRT lấy từ hướng dẫn của bệnh viện Mỹ. Liều cao trên bệnh nhân suy thận tăng nguy cơ độc thần kinh của beta-lactam (lú lẫn, co giật); viêm màng não cần liều cao: hội chẩn.',regs:[{r:'1–2 g mỗi 6–8 giờ',b:[[50,'≥50','1–2 g mỗi 6–8 giờ.'],[20,'20–49','1–2 g mỗi 8–12 giờ.'],[10,'10–19','1–2 g mỗi 12 giờ (giảm khoảng 50% tổng liều ngày).'],[0,'<10','1–2 g mỗi 24 giờ.']],hd:'1–2 g mỗi 24 giờ; ngày lọc cho sau buổi lọc. Nhiễm khuẩn nặng: 2 g mỗi 24 giờ.',pd:'Chưa có nguồn riêng cho PD; thường dùng như CrCl <10 (1–2 g mỗi 24 giờ).',crrt:'1–2 g mỗi 8–12 giờ (CVVH: mỗi 8–12 giờ; CVVHD: mỗi 8 giờ; CVVHDF: mỗi 6–8 giờ).'}],
+ basis:[['Nhãn cefotaxime (Claforan, qua Drugs.com)','CrCl <20: giảm 50% liều thường; CrCl 20–90 chưa có hướng dẫn cụ thể. Nhãn không có liều lọc máu.','https://www.drugs.com/dosage/cefotaxime.html'],B('wfu','1–2 g: CrCl 30–50 mỗi 8–12 giờ; 10–30 mỗi 12 giờ; <10 hoặc HD mỗi 24 giờ; CRRT mỗi 12 giờ.'),B('ucd','IHD: 1–2 g mỗi 24 giờ; CVVH 1–2 g mỗi 8–12 giờ; CVVHD 1–2 g mỗi 8 giờ; CVVHDF 1–2 g mỗi 6–8 giờ.')]},
+{id:'cro',n:'Ceftriaxone',g:'Cephalosporin thế hệ 3',regs:[{r:'1–2 g mỗi 24 giờ',b:NOADJ('Không cần chỉnh liều: 1–2 g mỗi 24 giờ. Nếu suy cả thận và gan: tối đa 2 g/ngày.'),hd:'Không cần chỉnh liều; không cần liều bổ sung.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Không cần chỉnh liều theo thận.'),['Nhãn FDA ceftriaxone (qua Drugs.com)','Suy cả gan và thận: không quá 2 g/ngày.','https://www.drugs.com/dosage/ceftriaxone.html']]},
+{id:'caz',n:'Ceftazidime',g:'Cephalosporin thế hệ 3',regs:[{r:'1–2 g mỗi 8 giờ',b:[[51,'>50','1–2 g mỗi 8 giờ.'],[31,'31–50','1 g mỗi 12 giờ.'],[16,'16–30','1 g mỗi 24 giờ.'],[6,'6–15','500 mg mỗi 24 giờ.'],[0,'≤5','500 mg mỗi 48 giờ.']],hd:'Nạp 1 g, sau đó 1 g sau mỗi buổi lọc.',pd:'Nạp 1 g, sau đó 500 mg mỗi 24 giờ.',crrt:'Nạp 2 g, sau đó 1 g mỗi 8 giờ hoặc 2 g mỗi 12 giờ (CVVHD/CVVHDF); CVVH: 1–2 g mỗi 12 giờ.'}],
+ note:'Nhiễm khuẩn nặng (thường cần 6 g/ngày): có thể tăng liều đơn vị thêm 50% hoặc rút ngắn khoảng cách. Nguy cơ độc thần kinh khi tích luỹ.',
+ basis:[['Nhãn FDA Fortaz (qua Drugs.com)','Các mức 31–50 / 16–30 / 6–15 / ≤5 như bảng; HD: nạp 1 g rồi 1 g sau mỗi buổi lọc; PD: nạp 1 g rồi 500 mg mỗi 24 giờ.','https://drugs.com/dosage/fortaz.html'],B('ucd','CRRT: nạp 2 g; CVVH 1–2 g mỗi 12 giờ; CVVHD/CVVHDF 1 g mỗi 8 giờ hoặc 2 g mỗi 12 giờ.'),B('unmc','CVVHD 1–2 L/giờ: 1 g mỗi 8 giờ hoặc 2 g mỗi 12 giờ.')]},
+{id:'cfs',n:'Cefoperazone/sulbactam',g:'Cephalosporin + ức chế beta-lactamase',regs:[{r:'2–4 g/ngày (tỉ lệ 1:1) chia mỗi 12 giờ',b:[[30,'≥30','Không cần chỉnh liều: 1–2 g (1:1) mỗi 12 giờ.'],[15,'15–29','Lọ 1:1: tối đa 2 g mỗi 12 giờ (sulbactam ≤ 1 g mỗi 12 giờ, 2 g/ngày).'],[0,'<15','Lọ 1:1: tối đa 1 g mỗi 12 giờ (sulbactam ≤ 500 mg mỗi 12 giờ, 1 g/ngày).']],hd:'Như CrCl <15 (sulbactam ≤ 1 g/ngày); ngày lọc cho liều sau buổi lọc.',pd:ND,crrt:ND}],
+ note:'Giới hạn là lượng sulbactam. Nhiễm khuẩn nặng có thể bổ sung cefoperazone riêng.',
+ basis:[['Nhãn Pfizer Sulperazon (Hồng Kông, 01/2020)','CrCl 15–30: sulbactam tối đa 1 g mỗi 12 giờ; <15: tối đa 500 mg mỗi 12 giờ; lọc máu làm thay đổi đáng kể dược động học sulbactam nên cho thuốc sau buổi lọc.','https://labeling.pfizer.com/ShowLabeling.aspx?id=14308']]},
+{id:'fep',n:'Cefepime',g:'Cephalosporin thế hệ 4',regs:[
+ {r:'2 g mỗi 8 giờ (sốt giảm bạch cầu, Pseudomonas)',b:[[61,'>60','2 g mỗi 8 giờ.'],[30,'30–60','2 g mỗi 12 giờ.'],[11,'11–29','2 g mỗi 24 giờ.'],[0,'<11','1 g mỗi 24 giờ.']],hd:'1 g mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'2 g mỗi 48 giờ.',crrt:'Nạp 2 g, sau đó 2 g mỗi 12 giờ.'},
+ {r:'2 g mỗi 12 giờ',b:[[61,'>60','2 g mỗi 12 giờ.'],[30,'30–60','2 g mỗi 24 giờ.'],[11,'11–29','1 g mỗi 24 giờ.'],[0,'<11','500 mg mỗi 24 giờ.']],hd:'Ngày 1: 1 g, sau đó 500 mg mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'2 g mỗi 48 giờ.',crrt:'Nạp 2 g, sau đó 2 g mỗi 12 giờ.'},
+ {r:'1 g mỗi 12 giờ',b:[[61,'>60','1 g mỗi 12 giờ.'],[30,'30–60','1 g mỗi 24 giờ.'],[11,'11–29','500 mg mỗi 24 giờ.'],[0,'<11','250 mg mỗi 24 giờ.']],hd:'Ngày 1: 1 g, sau đó 500 mg mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'1 g mỗi 48 giờ.',crrt:'Nạp 2 g, sau đó 1 g mỗi 8 giờ.'}],
+ warn:'Nguy cơ độc thần kinh (lú lẫn, động kinh không co giật) tăng rõ khi không giảm liều ở suy thận.',
+ note:'Bệnh nhân HD ngoại trú ổn định: có thể 2 g sau mỗi buổi lọc (3 lần/tuần).',
+ basis:[['Nhãn FDA Maxipime 2026, Bảng 2','Liều theo CrCl >60 / 30–60 / 11–29 / <11 / CAPD cho từng phác đồ; HD: 1 g ngày 1 rồi 500 mg mỗi 24 giờ (sốt giảm bạch cầu: 1 g mỗi 24 giờ), cho sau lọc.','https://www.accessdata.fda.gov/drugsatfda_docs/label/2026/050817s015lbl.pdf'],B('ein','CRRT: 2 g mỗi 12 giờ.'),B('unmc','CVVHD: nạp 2 g; liều chuẩn 1 g mỗi 8 giờ (1 L/giờ); sốt giảm bạch cầu 2 g mỗi 12 giờ.'),B('wfu','HD ổn định 3 lần/tuần: 2 g sau mỗi buổi lọc.')]},
+{id:'cza',n:'Ceftazidime/avibactam',g:'Cephalosporin + ức chế beta-lactamase',regs:[{r:'2,5 g mỗi 8 giờ, truyền 2 giờ',b:[[51,'>50','2,5 g mỗi 8 giờ.'],[31,'31–50','1,25 g mỗi 8 giờ.'],[16,'16–30','0,94 g mỗi 12 giờ.'],[6,'6–15','0,94 g mỗi 24 giờ.'],[0,'≤5','0,94 g mỗi 48 giờ.']],hd:'0,94 g mỗi 24–48 giờ (nhãn theo CrCl: ≤5 là mỗi 48 giờ; Nebraska dùng mỗi 24 giờ); ngày lọc cho sau buổi lọc.',pd:'0,94 g mỗi 24 giờ (dữ liệu hạn chế).',crrt:'1,25–2,5 g mỗi 8 giờ.'}],
+ note:'Theo dõi CrCl ít nhất hằng ngày khi chức năng thận thay đổi.',
+ basis:[['Nhãn FDA Avycaz (qua Drugs.com), Bảng 3','Các mức 31–50 / 16–30 / 6–15 / ≤5 như bảng; HD: cho sau lọc.','https://www.drugs.com/dosage/avycaz.html'],B('nm','HD/PD: 0,94 g mỗi 24 giờ (dữ liệu hạn chế), cho sau lọc.'),B('ein','CRRT: 1,25–2,5 g mỗi 8 giờ.')]},
+{id:'mem',n:'Meropenem',g:'Carbapenem',regs:[
+ {r:'1 g mỗi 8 giờ',b:[[51,'>50','1 g mỗi 8 giờ.'],[26,'26–50','1 g mỗi 12 giờ.'],[10,'10–25','500 mg mỗi 12 giờ.'],[0,'<10','500 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'500 mg mỗi 24 giờ (như CrCl <10).',crrt:'Nạp 1 g, sau đó 1 g mỗi 12 giờ hoặc 500 mg mỗi 6 giờ.'},
+ {r:'2 g mỗi 8 giờ (màng não, MIC cao)',b:[[51,'>50','2 g mỗi 8 giờ.'],[26,'26–50','2 g mỗi 12 giờ.'],[10,'10–25','1 g mỗi 12 giờ.'],[0,'<10','1 g mỗi 24 giờ.']],hd:'1 g mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'1 g mỗi 24 giờ (như CrCl <10).',crrt:'Nạp 2 g, sau đó 2 g mỗi 8–12 giờ.'}],
+ basis:[['Nhãn FDA meropenem (DailyMed), Bảng 1','CrCl 26–50: liều thường mỗi 12 giờ; 10–25: nửa liều mỗi 12 giờ; <10: nửa liều mỗi 24 giờ. Nhãn không có liều lọc máu.','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=092ebd9b-77a0-4877-afc3-dd8211730f71'],B('ein','HD: 500 mg mỗi 24 giờ sau lọc (phác đồ 2 g: 1 g mỗi 24 giờ); CRRT: 1 g mỗi 12 giờ (phác đồ 2 g: 1 g mỗi 8 giờ).'),B('nm','HD và PD: như CrCl <10, ngày lọc cho sau lọc.'),B('unmc','CVVHD: nạp 1 g, 500 mg mỗi 6 giờ; phác đồ liều cao 2 g mỗi 8–12 giờ.')]},
+{id:'imi',n:'Imipenem/cilastatin',g:'Carbapenem',regs:[
+ {r:'500 mg mỗi 6 giờ',b:[[90,'≥90','500 mg mỗi 6 giờ.'],[60,'60–89','400 mg mỗi 6 giờ.'],[30,'30–59','300 mg mỗi 6 giờ.'],[15,'15–29','200 mg mỗi 6 giờ.'],[0,'<15','Không khuyến cáo, trừ khi lọc máu trong vòng 48 giờ.']],hd:'200 mg mỗi 6 giờ (như CrCl 15–29); ngày lọc cho sau buổi lọc.',pd:'250–500 mg mỗi 12 giờ.',crrt:'Nạp 1 g, sau đó 500 mg mỗi 8 giờ (CVVHDF/lưu lượng cao: 500 mg mỗi 6 giờ).'},
+ {r:'1 g mỗi 8 giờ',b:[[90,'≥90','1 g mỗi 8 giờ.'],[60,'60–89','500 mg mỗi 6 giờ.'],[30,'30–59','500 mg mỗi 8 giờ.'],[15,'15–29','500 mg mỗi 12 giờ.'],[0,'<15','Không khuyến cáo, trừ khi lọc máu trong vòng 48 giờ.']],hd:'500 mg mỗi 12 giờ (như CrCl 15–29); ngày lọc cho sau buổi lọc.',pd:'250–500 mg mỗi 12 giờ.',crrt:'Nạp 1 g, sau đó 500 mg mỗi 8 giờ (CVVHDF/lưu lượng cao: 500 mg mỗi 6 giờ).'},
+ {r:'1 g mỗi 6 giờ (vi khuẩn nhạy trung gian)',b:[[90,'≥90','1 g mỗi 6 giờ.'],[60,'60–89','750 mg mỗi 8 giờ.'],[30,'30–59','500 mg mỗi 6 giờ.'],[15,'15–29','500 mg mỗi 12 giờ.'],[0,'<15','Không khuyến cáo, trừ khi lọc máu trong vòng 48 giờ.']],hd:'500 mg mỗi 12 giờ (như CrCl 15–29); ngày lọc cho sau buổi lọc.',pd:'250–500 mg mỗi 12 giờ.',crrt:'Nạp 1 g, sau đó 500 mg mỗi 6–8 giờ.'}],
+ warn:'Nguy cơ co giật tăng ở suy thận; chỉ dùng khi lợi ích vượt nguy cơ.',
+ basis:[['Nhãn FDA imipenem/cilastatin (DailyMed), Bảng 3','Liều theo CrCl ≥90 / 60–89 / 30–59 / 15–29; <15 không khuyến cáo trừ khi HD trong 48 giờ; HD dùng liều mức 15–29, cho sau lọc; PD chưa đủ dữ liệu.','https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=6ab0ca9e-9a79-4cab-9f09-470eda06952e'],B('nm','HD và PD: 250–500 mg mỗi 12 giờ.'),B('ucd','CRRT: nạp 1 g; CVVH 500 mg mỗi 8 giờ; CVVHD 500 mg mỗi 6–8 giờ; CVVHDF 500 mg mỗi 6 giờ.'),B('unmc','CVVHD: 500 mg mỗi 12 giờ (1 L/giờ), mỗi 8 giờ (2 L/giờ), mỗi 6 giờ (3–4 L/giờ).')]},
+{id:'etp',n:'Ertapenem',g:'Carbapenem',regs:[{r:'1 g mỗi 24 giờ',b:[[31,'>30','1 g mỗi 24 giờ.'],[0,'≤30','500 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ. Nếu liều cho trong vòng 6 giờ trước lọc: bổ sung 150 mg sau lọc.',pd:'500 mg mỗi 24 giờ.',crrt:'1 g mỗi 24 giờ.'}],
+ basis:[['Nhãn FDA Invanz (qua Drugs.com)','CrCl ≤30: 500 mg mỗi 24 giờ; HD: 500 mg mỗi 24 giờ, bổ sung 150 mg nếu cho thuốc trong 6 giờ trước lọc.','https://www.drugs.com/dosage/ertapenem.html'],B('nm','HD và PD: như CrCl <30.'),B('unmc','CVVHD: 1 g mỗi 24 giờ ở mọi lưu lượng.'),B('wfu','CRRT: 1 g mỗi 24 giờ.')]},
+{id:'van',n:'Vancomycin',g:'Glycopeptide',warn:'Liều duy trì phải chỉnh theo nồng độ thuốc (AUC 400–600 hoặc nồng độ đáy). Các mức dưới đây chỉ là liều khởi đầu gợi ý.',regs:[{r:'Nạp 20–35 mg/kg (tối đa 3 g), duy trì 15–20 mg/kg mỗi 8–12 giờ',b:[[90,'≥90','Nạp 20–35 mg/kg, duy trì 15–20 mg/kg mỗi 8–12 giờ.'],[50,'50–89','Nạp 20–35 mg/kg, duy trì 15–20 mg/kg mỗi 12 giờ.'],[30,'30–49','Nạp 20–35 mg/kg, duy trì 15–20 mg/kg mỗi 24 giờ.'],[0,'<30','Nạp 20–25 mg/kg, liều tiếp theo dựa trên nồng độ thuốc.']],hd:'Nạp 20–25 mg/kg, sau đó 500–1000 mg (5–10 mg/kg) sau mỗi buổi lọc, chỉnh theo nồng độ trước lọc.',pd:'Nạp 20–25 mg/kg, liều tiếp theo dựa trên nồng độ thuốc.',crrt:'Nạp 20–25 mg/kg, sau đó 7,5–10 mg/kg mỗi 12 giờ hoặc 15–20 mg/kg mỗi 24 giờ, chỉnh theo AUC.'}],
+ note:'Luôn cho liều nạp đầy đủ bất kể chức năng thận. Dùng cân nặng thực tế để tính liều mg/kg.',
+ basis:[B('ein','Bảng khởi đầu theo cân nặng và CrCl: CrCl 30–49 phần lớn mỗi 24 giờ, ≥50 mỗi 8–12 giờ; CrCl <30 dùng theo nồng độ.'),['Vancomycin dosing in patients undergoing maintenance hemodialysis (bài tổng quan, PMC)','Tổng quan liều nạp và liều duy trì sau mỗi buổi HD.','https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4126994/'],B('ucd','IHD: nạp 15–25 mg/kg, sau đó 5–10 mg/kg sau lọc, theo nồng độ trước lọc.'),B('unmc','CVVHD: nạp 20–25 mg/kg, 7,5–10 mg/kg mỗi 12 giờ hoặc 15–20 mg/kg mỗi 24 giờ, đích AUC 400–600.'),['Rybak MJ và cs. – Đồng thuận ASHP/IDSA/PIDS/SIDP 2020','Khuyến cáo theo dõi AUC/MIC 400–600 thay cho nồng độ đáy.','https://pubmed.ncbi.nlm.nih.gov/?term=Rybak+vancomycin+consensus+2020']]},
+{id:'tei',n:'Teicoplanin',g:'Glycopeptide',regs:[{r:'Nạp 6 mg/kg mỗi 12 giờ × 3 liều, duy trì 6 mg/kg/ngày (nặng: 12 mg/kg)',b:[[81,'>80','Không cần chỉnh liều.'],[30,'30–80','4 ngày đầu giữ liều. Từ ngày 5: nửa liều mỗi ngày (ví dụ 3 mg/kg/ngày) hoặc liều đầy đủ mỗi 48 giờ.'],[0,'<30','4 ngày đầu giữ liều. Từ ngày 5: 1/3 liều mỗi ngày (ví dụ 2 mg/kg/ngày) hoặc liều đầy đủ mỗi 72 giờ.']],hd:'4 ngày đầu giữ liều. Từ ngày 5: 1/3 liều mỗi ngày hoặc liều đầy đủ mỗi 72 giờ. Thuốc không bị loại qua HD.',pd:ND,crrt:ND}],
+ note:'Theo dõi nồng độ đáy (≥15 mg/L theo FPIA cho đa số chỉ định).',
+ basis:[['SmPC Targocid (EMA, qua emc), mục 4.2','Trước ngày 4 không chỉnh; sau ngày 4: CrCl 30–80 giảm nửa liều; <30 và HD giảm còn 1/3; teicoplanin không bị loại qua HD.','https://www.medicines.org.uk/emc/product/2927/smpc']]},
+{id:'ami',n:'Amikacin',g:'Aminoglycoside',warn:'Phác đồ khác nhau giữa các nguồn; bắt buộc theo dõi nồng độ thuốc và chức năng thận, tránh dùng kéo dài.',regs:[{r:'15–20 mg/kg mỗi 24 giờ (liều một lần/ngày)',b:[[60,'≥60','15–20 mg/kg mỗi 24 giờ.'],[30,'30–59','15–20 mg/kg mỗi 48 giờ.'],[0,'<30','Nạp 15 mg/kg, sau đó theo nồng độ thuốc (khoảng 5 mg/kg mỗi 24 giờ).']],hd:'Nạp 10 mg/kg, sau đó 5–7,5 mg/kg sau mỗi buổi lọc, chỉnh theo nồng độ.',pd:'Nạp 10 mg/kg, sau đó khoảng 5 mg/kg, chỉnh theo nồng độ.',crrt:'Nạp 15–25 mg/kg, sau đó theo nồng độ thuốc (lưu lượng >1 L/giờ có thể cần lặp mỗi 24 giờ).'}],
+ note:'Nhiễm khuẩn tiết niệu: CrCl >30 dùng 10 mg/kg mỗi 24 giờ.',
+ basis:[B('ein','CrCl >60: 15–20 mg/kg mỗi 24 giờ; 30–59: mỗi 48 giờ; <30: 5 mg/kg mỗi 24 giờ; HD: 5–7,5 mg/kg sau lọc.'),B('nm','HD/PD: 10 mg/kg liều đầu, sau đó 5 mg/kg sau mỗi lần lọc, theo nồng độ.'),B('unmc','CVVHD: nạp 15–25 mg/kg rồi theo TDM.')]},
+{id:'gen',n:'Gentamicin',g:'Aminoglycoside',warn:'Phác đồ khác nhau giữa các nguồn; bắt buộc theo dõi nồng độ thuốc và chức năng thận, tránh dùng kéo dài.',regs:[{r:'5–7 mg/kg mỗi 24 giờ (liều một lần/ngày)',b:[[60,'≥60','5–7 mg/kg mỗi 24 giờ.'],[30,'30–59','5–7 mg/kg mỗi 48 giờ.'],[0,'<30','1,5–2 mg/kg mỗi 24 giờ, chỉnh theo nồng độ thuốc.']],hd:'1,5–2 mg/kg sau mỗi buổi lọc, chỉnh theo nồng độ.',pd:ND,crrt:'Nạp 5–7 mg/kg, sau đó theo nồng độ thuốc.'},
+ {r:'Phối hợp diệt khuẩn (tụ cầu/ruột cầu): 1 mg/kg mỗi 8 giờ',b:[[60,'≥60','1 mg/kg mỗi 8 giờ.'],[30,'30–59','1 mg/kg mỗi 12 giờ.'],[20,'20–29','1 mg/kg mỗi 24 giờ.'],[0,'<20','Theo nồng độ thuốc.']],hd:'1 mg/kg sau mỗi buổi lọc.',pd:ND,crrt:'Nạp 1 mg/kg, sau đó theo nồng độ thuốc.'}],
+ note:'Áp dụng tương tự cho tobramycin.',
+ basis:[B('ein','Liều 1 lần/ngày và liều phối hợp theo CrCl như bảng; HD: 1,5–2 mg/kg sau lọc.'),B('unmc','CVVHD: nạp 5–7 mg/kg (Gram âm) hoặc 1 mg/kg (phối hợp), rồi theo TDM.')]},
+{id:'lvx',n:'Levofloxacin',g:'Fluoroquinolone',regs:[
+ {r:'750 mg mỗi 24 giờ',b:[[50,'≥50','750 mg mỗi 24 giờ.'],[20,'20–49','750 mg mỗi 48 giờ.'],[0,'<20','750 mg liều đầu, sau đó 500 mg mỗi 48 giờ.']],hd:'750 mg liều đầu, sau đó 500 mg mỗi 48 giờ; không cần liều bổ sung, ngày lọc nên cho sau buổi lọc.',pd:'750 mg liều đầu, sau đó 500 mg mỗi 48 giờ.',crrt:'750 mg liều đầu, sau đó 750 mg mỗi 48 giờ (Einstein) hoặc 500–750 mg mỗi 24 giờ (UNMC, CVVHD).'},
+ {r:'500 mg mỗi 24 giờ',b:[[50,'≥50','500 mg mỗi 24 giờ.'],[20,'20–49','500 mg liều đầu, sau đó 250 mg mỗi 24 giờ.'],[0,'<20','500 mg liều đầu, sau đó 250 mg mỗi 48 giờ.']],hd:'500 mg liều đầu, sau đó 250 mg mỗi 48 giờ.',pd:'500 mg liều đầu, sau đó 250 mg mỗi 48 giờ.',crrt:'Nạp 500–750 mg, sau đó 250–500 mg mỗi 24 giờ.'}],
+ note:'Nhãn có dữ liệu đến CrCl 10. Nguy cơ kéo dài QT, viêm gân, rối loạn đường huyết ở người cao tuổi.',
+ basis:[['Nhãn FDA levofloxacin (qua Drugs.com)','750 mg: CrCl 20–49 mỗi 48 giờ; 10–19, HD, CAPD 750 mg rồi 500 mg mỗi 48 giờ. 500 mg: 20–49 500 mg rồi 250 mg mỗi 24 giờ; 10–19, HD, CAPD 500 mg rồi 250 mg mỗi 48 giờ.','https://www.drugs.com/dosage/levofloxacin.html'],B('ein','CRRT: 750 mg mỗi 48 giờ.'),B('unmc','CVVHD nhiễm khuẩn toàn thân: nạp 750 mg, 500–750 mg mỗi 24 giờ.'),B('ucd','CRRT: nạp 500–750 mg; 250–500 mg mỗi 24 giờ (CVVHD).')]},
+{id:'cip',n:'Ciprofloxacin',g:'Fluoroquinolone',regs:[
+ {r:'Tĩnh mạch 400 mg mỗi 8–12 giờ',b:[[30,'≥30','400 mg mỗi 8–12 giờ.'],[0,'<30','200–400 mg mỗi 18–24 giờ (thường 400 mg mỗi 24 giờ).']],hd:'400 mg mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'400 mg mỗi 24 giờ.',crrt:'400 mg mỗi 12 giờ (CVVHDF) đến mỗi 12–24 giờ (CVVH/CVVHD).'},
+ {r:'Uống 500–750 mg mỗi 12 giờ',b:[[51,'>50','500–750 mg mỗi 12 giờ.'],[30,'30–50','250–500 mg mỗi 12 giờ.'],[0,'<30','250–500 mg mỗi 18 giờ.']],hd:'250–500 mg mỗi 24 giờ; ngày lọc cho sau buổi lọc.',pd:'250–500 mg mỗi 24 giờ.',crrt:'500 mg mỗi 12 giờ.'}],
+ basis:[['Nhãn FDA ciprofloxacin (qua Drugs.com)','Tiêm: CrCl 5–29 200–400 mg mỗi 18–24 giờ. Uống: 30–50 250–500 mg mỗi 12 giờ; 5–29 mỗi 18 giờ; HD/PD 250–500 mg mỗi 24 giờ sau lọc.','https://www.drugs.com/dosage/ciprofloxacin.html'],B('ein','Tiêm: CrCl <30 hoặc HD 400 mg mỗi 24 giờ; CRRT 400 mg mỗi 8–12 giờ. Uống CRRT 500 mg mỗi 12 giờ.'),B('nm','HD/PD: như CrCl <30, ngày lọc cho sau lọc.'),B('ucd','CVVH 200–400 mg mỗi 12–24 giờ; CVVHD 400 mg mỗi 12–24 giờ; CVVHDF 400 mg mỗi 12 giờ.')]},
+{id:'mxf',n:'Moxifloxacin',g:'Fluoroquinolone',regs:[{r:'400 mg mỗi 24 giờ',b:NOADJ('Không cần chỉnh liều: 400 mg mỗi 24 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[['Nhãn FDA moxifloxacin (qua Drugs.com)','Không cần chỉnh liều ở suy thận, kể cả lọc máu.','https://www.drugs.com/dosage/moxifloxacin.html']]},
+{id:'col',n:'Colistin (colistimethate, CMS)',g:'Polymyxin',warn:'Liều tính theo mg colistin base activity (CBA). Quy đổi: 1 triệu IU ≈ 33 mg CBA ≈ 80 mg CMS. Kiểm tra đơn vị trên lọ thuốc. Độc thận: theo dõi creatinin hằng ngày.',regs:[{r:'Nạp 300 mg CBA (≈ 9 triệu IU), duy trì chia mỗi 12 giờ',b:[[90,'≥90','Nạp 300 mg CBA, sau 12 giờ: 180 mg CBA (≈ 5,45 triệu IU) mỗi 12 giờ.'],[80,'80–89','Nạp 300 mg CBA, sau đó 170 mg CBA (≈ 5,15 triệu IU) mỗi 12 giờ.'],[70,'70–79','Nạp 300 mg CBA, sau đó 150 mg CBA (≈ 4,5 triệu IU) mỗi 12 giờ.'],[60,'60–69','Nạp 300 mg CBA, sau đó 137,5 mg CBA (≈ 4,2 triệu IU) mỗi 12 giờ.'],[50,'50–59','Nạp 300 mg CBA, sau đó 122,5 mg CBA (≈ 3,7 triệu IU) mỗi 12 giờ.'],[40,'40–49','Nạp 300 mg CBA, sau đó 110 mg CBA (≈ 3,3 triệu IU) mỗi 12 giờ.'],[30,'30–39','Nạp 300 mg CBA, sau đó 97,5 mg CBA (≈ 2,95 triệu IU) mỗi 12 giờ.'],[20,'20–29','Nạp 300 mg CBA, sau đó 87,5 mg CBA (≈ 2,65 triệu IU) mỗi 12 giờ.'],[10,'10–19','Nạp 300 mg CBA, sau đó 80 mg CBA (≈ 2,4 triệu IU) mỗi 12 giờ.'],[5,'5–9','Nạp 300 mg CBA, sau đó 72,5 mg CBA (≈ 2,2 triệu IU) mỗi 12 giờ.'],[0,'<5','Nạp 300 mg CBA, sau đó 65 mg CBA (≈ 2 triệu IU) mỗi 12 giờ.']],hd:'Nạp 300 mg CBA. Ngày không lọc: 130 mg CBA/ngày (≈ 3,95 triệu IU). Ngày lọc: thêm 40 mg CBA (buổi lọc 3 giờ) hoặc 50 mg CBA (4 giờ) vào liều kế tiếp sau lọc.',pd:ND,crrt:'Nạp 300 mg CBA, sau đó 220 mg CBA (≈ 6,65 triệu IU) mỗi 12 giờ (440 mg CBA/ngày).'}],
+ note:'Liều nạp giữ nguyên ở mọi mức chức năng thận; liều duy trì đầu tiên sau nạp 12–24 giờ. Đồng thuận dùng cân nặng hiệu chỉnh khi ước tính CrCl.',
+ basis:[B('poly','Liều duy trì theo CrCl (Bảng 2, đích Css 2 mg/L): từ 360 mg CBA/ngày (≥90) đến 130 mg CBA/ngày (CrCl 0); HD: 130 mg/ngày + 40–50 mg sau lọc; CRRT: 440 mg CBA/ngày.'),B('nm','Áp dụng cùng bảng; CRRT 220 mg mỗi 12 giờ.')]},
+{id:'pmb',n:'Polymyxin B',g:'Polymyxin',regs:[{r:'Nạp 2–2,5 mg/kg, duy trì 1,25–1,5 mg/kg mỗi 12 giờ',b:NOADJ('Không chỉnh liều: nạp 2–2,5 mg/kg, duy trì 1,25–1,5 mg/kg mỗi 12 giờ.'),hd:'Không chỉnh liều.',pd:'Không chỉnh liều.',crrt:'Không chỉnh liều.'}],note:'Theo dõi creatinin và lượng nước tiểu.',basis:[B('poly','Không chỉnh liều duy trì theo chức năng thận hay lọc máu; mức giảm trên tờ hướng dẫn không được dữ liệu dược động học hiện đại ủng hộ.')]},
+{id:'smx',n:'Sulfamethoxazole/trimethoprim',g:'Sulfonamide',regs:[{r:'Liều thường theo chỉ định (tính theo trimethoprim)',b:[[31,'>30','Không cần chỉnh liều.'],[15,'15–30','Giảm 50% liều: ví dụ 1 viên 960 mg (DS) mỗi 24 giờ thay cho mỗi 12 giờ.'],[0,'<15','Nhãn: không khuyến cáo. Nếu bắt buộc: 25–50% tổng liều ngày, theo dõi kali và chức năng thận.']],hd:'Như CrCl <15, ngày lọc cho sau buổi lọc. Viêm phổi Pneumocystis: 5 mg/kg TMP (hoặc 1600/320 mg) sau lọc vào ngày lọc.',pd:'Lọc màng bụng không loại được thuốc: dùng như CrCl <15.',crrt:'Không cần chỉnh liều: ví dụ nhiễm khuẩn Gram âm toàn thân 10 mg/kg/ngày TMP chia mỗi 12 giờ.'}],
+ warn:'Nguy cơ tăng kali máu; tăng creatinin giả do ức chế bài tiết ở ống thận.',
+ basis:[['Nhãn FDA (qua Drugs.com)','CrCl 15–30: giảm 50%; <15: không khuyến cáo; PD không hiệu quả loại thuốc; PCP ở HD: 5 mg/kg TMP sau lọc.','https://www.drugs.com/dosage/sulfamethoxazole-trimethoprim.html'],B('nm','CrCl <15: 25–50% tổng liều ngày; HD: như CrCl <15, cho sau lọc.'),B('ein','CRRT: không chỉnh liều.'),B('unmc','CVVHD nhiễm khuẩn Gram âm toàn thân: 10 mg/kg/ngày TMP chia mỗi 12 giờ.')]},
+{id:'cla',n:'Clarithromycin',g:'Macrolide',regs:[{r:'250–500 mg mỗi 12 giờ',b:[[30,'≥30','Không cần chỉnh liều: 250–500 mg mỗi 12 giờ.'],[0,'<30','Giảm 50%: 250 mg mỗi 12 giờ (hoặc 500 mg mỗi 24 giờ).']],hd:'Như CrCl <30 (250 mg mỗi 12 giờ); ngày lọc cho sau buổi lọc.',pd:'Như CrCl <30 theo nhãn (Nebraska ghi không cần chỉnh).',crrt:ND}],
+ note:'Dùng cùng atazanavir/ritonavir: giảm 50% khi CrCl 30–60, giảm 75% khi <30. Nhiều tương tác qua CYP3A4.',
+ basis:[['Nhãn FDA clarithromycin (qua Drugs.com)','CrCl <30: giảm 50% liều; HD/PD không ảnh hưởng đáng kể nồng độ thuốc.','https://www.drugs.com/dosage/clarithromycin.html'],B('nm','CrCl <30: 50% liều mỗi 12 giờ; HD như CrCl <30, cho sau lọc; PD không chỉnh.')]},
+{id:'azi',n:'Azithromycin',g:'Macrolide',regs:[{r:'500 mg mỗi 24 giờ',b:NOADJ('Không cần chỉnh liều: 500 mg mỗi 24 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Không cần chỉnh liều theo thận.')]},
+{id:'mtz',n:'Metronidazole',g:'Nitroimidazole',regs:[{r:'500 mg mỗi 8 giờ',b:NOADJ('Không cần chỉnh liều: 500 mg mỗi 8 giờ.'),hd:'Không cần chỉnh liều; ngày lọc nên cho sau buổi lọc.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Không cần chỉnh liều theo thận.')]},
+{id:'cli',n:'Clindamycin',g:'Lincosamide',regs:[{r:'600–900 mg mỗi 8 giờ',b:NOADJ('Không cần chỉnh liều: 600–900 mg mỗi 8 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Không cần chỉnh liều theo thận.')]},
+{id:'lzd',n:'Linezolid',g:'Oxazolidinone',regs:[{r:'600 mg mỗi 12 giờ',b:NOADJ('Không cần chỉnh liều: 600 mg mỗi 12 giờ.'),hd:'Không cần chỉnh liều; ngày lọc cho sau buổi lọc.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],warn:'Giảm tiểu cầu gặp nhiều hơn ở bệnh nhân suy thận: theo dõi công thức máu hằng tuần.',basis:[B('ein','Không cần chỉnh liều theo thận.')]},
+{id:'dox',n:'Doxycycline',g:'Tetracycline',regs:[{r:'100 mg mỗi 12 giờ',b:NOADJ('Không cần chỉnh liều: 100 mg mỗi 12 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[B('ein','Không cần chỉnh liều theo thận.')]},
+{id:'tgc',n:'Tigecycline',g:'Glycylcycline',regs:[{r:'Nạp 100 mg, sau đó 50 mg mỗi 12 giờ',b:NOADJ('Không cần chỉnh liều: nạp 100 mg, sau đó 50 mg mỗi 12 giờ.'),hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}],basis:[['Nhãn FDA tigecycline (qua Drugs.com)','Không cần chỉnh liều ở suy thận hoặc HD.','https://www.drugs.com/dosage/tigecycline.html']]}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d)=>x.toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:0});
+const RRT={none:'',hd:'Thận nhân tạo ngắt quãng (HD)',pd:'Lọc màng bụng (PD)',crrt:'Lọc máu liên tục (CRRT)'};
+const EX={age:72,sex:'m',wt:55,ht:'',scr:168,unit:'umol',wb:'auto',rrt:'none',drug:'mem',reg:0};
+let st={...EX},isSample=true;
+try{const s=JSON.parse(localStorage.getItem('lks-state')||'null');if(s&&typeof s==='object'){st={...EX,...s};isSample=false}}catch(e){}
+
+$('drug').innerHTML=D.map(d=>`<option value="${d.id}">${esc(d.n)}</option>`).join('');
+function setSeg(id,v){for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===v)}
+function fill(){$('age').value=st.age;$('wt').value=st.wt;$('ht').value=st.ht;$('scr').value=st.scr;$('wb').value=st.wb;$('rrt').value=st.rrt;$('drug').value=st.drug;setSeg('sex',st.sex);setSeg('unit',st.unit);fillReg()}
+function fillReg(){const d=D.find(x=>x.id===st.drug)||D[0];$('reg').innerHTML=d.regs.map((r,i)=>`<option value="${i}">${esc(r.r)}</option>`).join('');if(st.reg>=d.regs.length)st.reg=0;$('reg').value=st.reg}
+
+function calc(){
+  const age=+st.age,wt=+st.wt,ht=+st.ht,scr0=+st.scr;
+  if(!(age>0&&wt>0&&scr0>0))return null;
+  const scr=st.unit==='umol'?scr0/88.4:scr0, f=st.sex==='f';
+  let w=wt,wl='cân nặng thực tế '+fmt(wt,1)+' kg';
+  if(st.wb==='auto'&&ht>=120){
+    const ibw=(f?45.5:50)+0.91*(ht-152.4);
+    if(wt<ibw){w=wt;wl='cân nặng thực tế '+fmt(wt,1)+' kg (thấp hơn IBW '+fmt(ibw,1)+' kg)'}
+    else if(wt>1.2*ibw){w=ibw+0.4*(wt-ibw);wl='cân nặng hiệu chỉnh '+fmt(w,1)+' kg (thực tế > 120% IBW '+fmt(ibw,1)+' kg)'}
+    else{w=ibw;wl='cân nặng lý tưởng (IBW) '+fmt(ibw,1)+' kg'}
+  }else if(st.wb==='auto'){wl+=' (chưa có chiều cao nên chưa tính IBW)'}
+  const crcl=(140-age)*w/(72*scr)*(f?0.85:1);
+  const k=f?0.7:0.9,a=f?-0.241:-0.302,r=scr/k;
+  const egfr=142*Math.min(r,1)**a*Math.max(r,1)**-1.2*0.9938**age*(f?1.012:1);
+  const stg=egfr>=90?'G1':egfr>=60?'G2':egfr>=45?'G3a':egfr>=30?'G3b':egfr>=15?'G4':'G5';
+  return{crcl:Math.max(0,crcl),egfr,stg,wl,scrmg:scr};
+}
+const TLN={'TL1':'Tờ thông tin sản phẩm tại Việt Nam','TL2':'Tờ thông tin sản phẩm tại Anh (eMC)','TL1-2':'Tờ thông tin sản phẩm (Việt Nam, eMC)','TL1-4':'Cả 4 tài liệu','TL3':'The Renal Drug Handbook 2018','TL4':'Sanford 2021'};
+const NM='HD BVLKTW không đề cập';
+const G={
+ami:{p:'7',e:[
+ {s:'TL4',r:'Liều 1 lần/ngày (Sanford)',b:[[81,'>80','15 mg/kg mỗi 24 giờ.'],[60,'60–80','12 mg/kg mỗi 24 giờ.'],[40,'40–59','7,5 mg/kg mỗi 24 giờ.'],[30,'30–39','4 mg/kg mỗi 24 giờ.'],[20,'20–29','7,5 mg/kg mỗi 48 giờ.'],[10,'10–19','4 mg/kg mỗi 48 giờ.'],[0,'<10','3 mg/kg mỗi 72 giờ và sau lọc.']],hd:'7,5 mg/kg mỗi 48 giờ, thêm 3,75 mg/kg (50%) sau lọc. Nếu liều mỗi 48 giờ rơi vào ngày lọc: 7,5 mg/kg trước lọc và 3,75 mg/kg sau lọc.',pd:'',crrt:'7,5 mg/kg mỗi 24 giờ.'},
+ {s:'TL4',r:'Chỉnh khoảng đưa liều 7,5 mg/kg (Sanford)',b:[[51,'>50','7,5 mg/kg mỗi 12 giờ.'],[10,'10–50','7,5 mg/kg mỗi 24 giờ.'],[0,'<10','7,5 mg/kg mỗi 48 giờ.']],hd:'7,5 mg/kg mỗi 48 giờ, thêm 3,75 mg/kg sau lọc.',pd:'',crrt:'7,5 mg/kg mỗi 24 giờ.'},
+ {s:'TL3',r:'15 mg/kg/ngày chia 1–2 lần',b:[[51,'>50','Liều thông thường.'],[20,'20–50','5–6 mg/kg mỗi 12 giờ.'],[10,'10–19','3–4 mg/kg mỗi 24 giờ.'],[0,'<10','2 mg/kg mỗi 24–48 giờ.']],hd:'5 mg/kg sau lọc (HD và HDF/high flux).',pd:'2 mg/kg mỗi 24–48 giờ (APD/CAPD).',crrt:'7,5 mg/kg mỗi 24 giờ, theo dõi nồng độ (CAV/VVHD).'},
+ {s:'TL1-2',r:'15 mg/kg/ngày chia 1–2 lần (tối đa 1,5 g/ngày)',b:[[0,'Suy thận','Giữ liều 7,5 mg/kg và kéo dài khoảng cách theo SCr; hoặc giữ khoảng cách 12 giờ với liều duy trì = 7,5 mg/kg × CrCl đo được / CrCl bình thường.']],hd:'',pd:'',crrt:''}]},
+amx:{p:'7–8',e:[
+ {s:'TL1-2',r:'250 mg – 3 g mỗi 8–12 giờ tuỳ chỉ định',b:[[31,'>30','Liều thông thường.'],[10,'10–30','Tối đa 500 mg mỗi 12 giờ.'],[0,'<10','Tối đa 500 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ; thêm 500 mg trước lọc và 500 mg sau lọc.',pd:'Tối đa 500 mg/ngày.',crrt:''},
+ {s:'TL4',r:'500–1000 mg mỗi 8 giờ',b:[[31,'>30','Liều thông thường.'],[10,'10–30','250–500 mg mỗi 12 giờ.'],[0,'<10','250–500 mg mỗi 24 giờ.']],hd:'250–500 mg mỗi 24 giờ, thêm 1 liều sau lọc.',pd:'',crrt:'250–500 mg mỗi 8–12 giờ.'},
+ {s:'TL3',r:'250 mg – 1 g mỗi 8 giờ',b:[[10,'≥10','Liều thông thường.'],[0,'<10','250 mg – 1 g mỗi 8 giờ.']],hd:'250 mg – 1 g mỗi 8 giờ.',pd:'250 mg – 1 g mỗi 8 giờ.',crrt:'Liều thông thường.'}]},
+amc:{p:'8',e:[
+ {s:'TL1-2',r:'500/125 mg mỗi 8 giờ hoặc 875/125 mg mỗi 12 giờ',b:[[31,'>30','Liều thông thường.'],[10,'10–30','500/125 mg × 2 lần/ngày.'],[0,'<10','500/125 mg × 1 lần/ngày.']],hd:'500/125 mg mỗi 24 giờ, thêm 500/125 mg trong khi lọc và lặp lại khi kết thúc lọc.',pd:'',crrt:''},
+ {s:'TL4',r:'500 mg mỗi 8 giờ hoặc 875 mg mỗi 12 giờ (theo amoxicillin)',b:[[31,'>30','Không cần chỉnh liều.'],[10,'10–30','250–500 mg mỗi 12 giờ.'],[0,'<10','250–500 mg mỗi 24 giờ.']],hd:'250–500 mg mỗi 24 giờ, thêm 1 liều sau lọc.',pd:'',crrt:'Không có khuyến cáo.'}]},
+ams:{p:'8–9',e:[
+ {s:'TL1',r:'1,5–3 g mỗi 6 giờ',b:[[30,'≥30','1,5–3 g mỗi 6–8 giờ.'],[15,'15–29','1,5–3 g mỗi 12 giờ.'],[0,'5–14','1,5–3 g mỗi 24 giờ.']],hd:'',pd:'',crrt:''},
+ {s:'TL4',r:'3 g mỗi 6 giờ',b:[[51,'>50','3 g mỗi 6 giờ.'],[30,'30–50','3 g mỗi 6–8 giờ.'],[15,'15–29','3 g mỗi 12 giờ.'],[0,'<15','3 g mỗi 24 giờ.']],hd:'3 g mỗi 24 giờ; ngày lọc dùng sau lọc.',pd:'',crrt:'3 g mỗi 12 giờ.'}]},
+azi:{p:'9',e:[{s:'TL1-4',r:'500 mg mỗi 24 giờ',b:[[10,'10–80','Không cần hiệu chỉnh.'],[0,'<10','Sử dụng thận trọng.']],hd:'',pd:'',crrt:''}]},
+fep:{p:'9–10',e:[
+ {s:'TL1-2',ri:0,r:'2 g mỗi 8 giờ',b:[[61,'>60','2 g mỗi 8 giờ.'],[30,'30–60','2 g mỗi 12 giờ.'],[11,'11–29','2 g mỗi 24 giờ.'],[0,'<11','1 g mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ.',pd:'Liều thông thường (2 g) mỗi 48 giờ.',crrt:''},
+ {s:'TL1-2',ri:1,r:'2 g mỗi 12 giờ',b:[[61,'>60','2 g mỗi 12 giờ.'],[30,'30–60','2 g mỗi 24 giờ.'],[11,'11–29','1 g mỗi 24 giờ.'],[0,'<11','500 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ.',pd:'Liều thông thường (2 g) mỗi 48 giờ.',crrt:''},
+ {s:'TL1-2',ri:2,r:'1 g mỗi 12 giờ',b:[[61,'>60','1 g mỗi 12 giờ.'],[30,'30–60','1 g mỗi 24 giờ.'],[11,'11–29','500 mg mỗi 24 giờ.'],[0,'<11','250 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ.',pd:'Liều thông thường (1 g) mỗi 48 giờ.',crrt:''},
+ {s:'TL4',ri:0,r:'Sốt giảm bạch cầu: 2 g mỗi 8 giờ',b:[[61,'>60','2 g mỗi 8 giờ.'],[30,'30–60','2 g mỗi 12 giờ.'],[11,'11–29','2 g mỗi 24 giờ.'],[0,'<11','1 g mỗi 24 giờ.']],hd:'1 g mỗi 24 giờ, sau lọc.',pd:'',crrt:'2 g mỗi 24 giờ.'},
+ {s:'TL4',ri:1,r:'Nhiễm trùng ổ bụng: 2 g mỗi 12 giờ',b:[[61,'>60','2 g mỗi 12 giờ.'],[30,'30–60','2 g mỗi 24 giờ.'],[11,'11–29','1 g mỗi 24 giờ.'],[0,'<11','500 mg mỗi 24 giờ.']],hd:'1 g, sau đó 500 mg mỗi 24 giờ sau lọc.',pd:'',crrt:'Không có khuyến cáo.'}]},
+cfs:{p:'10',e:[
+ {s:'TL1',r:'Tỉ lệ 1:1: 2–8 g/ngày chia 2 lần; tỉ lệ 2:1: 1,5–12 g/ngày chia 2 lần',b:[[31,'>30','Liều thông thường.'],[15,'15–30','Sulbactam tối đa 1 g mỗi 12 giờ (2 g/ngày).'],[0,'<15','Sulbactam tối đa 500 mg mỗi 12 giờ (1 g/ngày).']],hd:'Dùng thuốc sau quá trình lọc (tài liệu không ghi liều cụ thể; thường áp dụng giới hạn của CrCl <15: sulbactam tối đa 500 mg mỗi 12 giờ).',pd:'',crrt:''}]},
+caz:{p:'10–12',e:[
+ {s:'TL1-2',r:'1–2 g mỗi 8–12 giờ; truyền ngắt quãng, nạp 1 g',b:[[51,'>50','Liều thông thường.'],[31,'31–50 (SCr 150–200)','1 g mỗi 12 giờ.'],[16,'16–30 (SCr 200–350)','1 g mỗi 24 giờ.'],[6,'6–15 (SCr 350–500)','0,5 g mỗi 24 giờ.'],[0,'<5 (SCr >500)','0,5 g mỗi 48 giờ.']],hd:'Liều duy trì theo bảng CrCl và tốc độ lọc (250–750 mg mỗi 12 giờ).',pd:'1 g mỗi ngày (CAPD); có thể cho vào dịch thẩm phân 125–250 mg/2 lít.',crrt:'Theo bảng tốc độ dòng: 500–1000 mg mỗi 12 giờ.'},
+ {s:'TL4',r:'1–2 g mỗi 8–12 giờ',b:[[51,'>50','Liều thông thường.'],[10,'10–50','1–2 g mỗi 12–24 giờ.'],[0,'<10','1–2 g mỗi 24 giờ.']],hd:'0,5–1 g mỗi 24 giờ; ngày lọc dùng sau lọc.',pd:'',crrt:'1–2 g mỗi 8–12 giờ.'},
+ {s:'TL3',r:'1–2 g mỗi 8–12 giờ',b:[[51,'>50','Liều thông thường.'],[31,'31–50','1–2 g mỗi 12 giờ.'],[16,'16–30','1–2 g mỗi 24 giờ.'],[6,'6–15','500 mg – 1 g mỗi 24 giờ.'],[0,'<5','500 mg – 1 g mỗi 48 giờ.']],hd:'500 mg – 1 g mỗi 48 giờ hoặc sau mỗi lần lọc.',pd:'500 mg – 1 g mỗi 24 giờ.',crrt:'2 g mỗi 12 giờ (CVVHD/HDF).'}]},
+cro:{p:'12',e:[
+ {s:'TL1-2',r:'1–4 g × 1 lần/ngày',b:[[10,'≥10','Không cần hiệu chỉnh liều.'],[0,'<10','Không quá 2 g/ngày.']],hd:'Không cần chỉnh liều, không cần liều sau lọc.',pd:'Không cần chỉnh liều.',crrt:''},
+ {s:'TL3',r:'1 g/ngày (nặng 2–4 g/ngày)',b:[[10,'≥10','Liều thông thường.'],[0,'<10','Liều thông thường, tối đa 2 g/ngày.']],hd:'Liều thông thường, tối đa 2 g/ngày.',pd:'Liều thông thường, tối đa 2 g/ngày.',crrt:'2 g mỗi 12–24 giờ.'},
+ {s:'TL4',r:'1–2 g mỗi 24 giờ (viêm màng não 2 g mỗi 12 giờ)',b:[[0,'Mọi mức','Không cần điều chỉnh liều.']],hd:'',pd:'',crrt:''}]},
+cxp:{p:'12',e:[
+ {s:'TL1-2',r:'Uống 125–500 mg mỗi 12 giờ',b:[[30,'≥30','Không cần điều chỉnh liều.'],[10,'10–29','Liều thông thường mỗi 24 giờ.'],[0,'<10','Liều thông thường mỗi 48 giờ.']],hd:'Bổ sung một liều thông thường vào cuối mỗi lần lọc.',pd:'',crrt:''}]},
+cip:{p:'12–14',e:[
+ {s:'TL1-2',ri:0,r:'Tiêm 400 mg mỗi 8–12 giờ',b:[[61,'>60 (SCr <124)','Không cần điều chỉnh liều.'],[30,'30–60 (SCr 124–168)','200–400 mg mỗi 12 giờ.'],[0,'<30 (SCr >169)','200–400 mg mỗi 24 giờ.']],hd:'200–400 mg mỗi 24 giờ; ngày lọc dùng sau lọc.',pd:'200–400 mg mỗi 24 giờ.',crrt:''},
+ {s:'TL1-2',ri:1,r:'Uống 250–750 mg mỗi 12–24 giờ',b:[[61,'>60 (SCr <124)','Liều thông thường.'],[30,'30–60 (SCr 124–168)','250–500 mg mỗi 12 giờ.'],[0,'<30 (SCr >169)','250–500 mg mỗi 24 giờ.']],hd:'250–500 mg mỗi 24 giờ, sau lọc.',pd:'250–500 mg mỗi 24 giờ.',crrt:''},
+ {s:'TL4',ri:0,r:'Tiêm 200–400 mg mỗi 8–12 giờ',b:[[30,'≥30','Liều thông thường.'],[0,'5–29','200–400 mg mỗi 12–24 giờ.']],hd:'200–400 mg mỗi 24 giờ; ngày lọc dùng sau lọc.',pd:'',crrt:'200–400 mg mỗi 12 giờ.'},
+ {s:'TL4',ri:1,r:'Uống 250–750 mg mỗi 12 giờ',b:[[51,'>50','Liều thông thường.'],[10,'10–50','250–500 mg mỗi 12 giờ.'],[0,'<10','500–750 mg mỗi 12 giờ (như in trong tài liệu).']],hd:'250–500 mg mỗi 24 giờ.',pd:'',crrt:'250–500 mg mỗi 24 giờ.'},
+ {s:'TL3',ri:0,r:'Tiêm 100–400 mg mỗi 8–12 giờ',b:[[30,'≥30','Liều thông thường.'],[10,'10–29','50–100% liều thông thường.'],[0,'<10','50% liều thông thường (có thể 100% ngắn ngày).']],hd:'200 mg mỗi 12 giờ.',pd:'200 mg mỗi 12 giờ.',crrt:'200–400 mg mỗi 12 giờ.'},
+ {s:'TL3',ri:1,r:'Uống 250–750 mg mỗi 12 giờ',b:[[30,'≥30','Liều thông thường.'],[10,'10–29','50–100% liều thông thường.'],[0,'<10','50% liều thông thường.']],hd:'250–500 mg mỗi 12 giờ.',pd:'250 mg mỗi 8–12 giờ.',crrt:'500–750 mg mỗi 12 giờ.'}]},
+cla:{p:'14',e:[
+ {s:'TL1-2',r:'Phóng thích nhanh 500–1000 mg/ngày chia 1–2 lần',b:[[30,'≥30','Liều thông thường.'],[0,'<30','Giảm nửa tổng liều hằng ngày. Dạng phóng thích biến đổi: không nên dùng.']],hd:'',pd:'',crrt:''},
+ {s:'TL3',r:'250–500 mg mỗi 12 giờ',b:[[30,'≥30','Liều thông thường.'],[0,'<30','250–500 mg mỗi 12 giờ.']],hd:'250–500 mg mỗi 12 giờ.',pd:'250–500 mg mỗi 12 giờ.',crrt:'250–500 mg mỗi 12 giờ.'}]},
+cli:{p:'14',e:[{s:'TL1-4',r:'Uống 150–450 mg mỗi 6–8 giờ',b:[[0,'Mọi mức','Không cần hiệu chỉnh liều.']],hd:'',pd:'',crrt:''}]},
+col:{p:'14–15',e:[
+ {s:'TL2',r:'9 triệu IU/ngày chia 2–3 lần; bệnh nặng nạp 9–12 triệu IU',b:[[51,'>50','9 triệu IU/ngày chia 2–3 lần.'],[30,'30–50','5,5–7,5 triệu IU/ngày chia 2 lần.'],[10,'10–29','4,5–5,5 triệu IU/ngày chia 2 lần.'],[0,'<10','3,5 triệu IU/ngày chia 2 lần.']],hd:'Ngày không lọc: 2,25 triệu IU/ngày; ngày lọc: 3 triệu IU/ngày, dùng sau lọc; chia 2 lần/ngày.',pd:'',crrt:'Như chức năng thận bình thường, chia 3 lần/ngày (CVVHF/CVVHDF).'},
+ {s:'TL3',r:'9 triệu IU/ngày chia 2–3 lần; nạp 9–12 triệu IU',b:[[51,'>50','Liều thông thường.'],[30,'30–50','Nạp bình thường, sau đó 5,5–7,5 triệu IU/ngày chia 2 lần.'],[10,'10–29','Nạp bình thường, sau đó 4,5–5,5 triệu IU/ngày chia 2 lần.'],[0,'<10','Nạp bình thường, sau đó 3,5 triệu IU/ngày chia 2 lần.']],hd:'Nạp bình thường; ngày không lọc 2,25 triệu IU/ngày chia 2 lần; ngày lọc 3 triệu IU sau lọc.',pd:'Nạp bình thường, duy trì 2,25 triệu IU/ngày chia 2 lần.',crrt:'Như người chức năng thận bình thường, chia 3 lần.'},
+ {s:'TL1',r:'6 triệu IU/ngày chia 3 lần',b:[[81,'>80','50.000 IU/kg/ngày, tối đa 150.000 IU/kg/ngày.'],[30,'30–80','30.000 IU/kg/ngày, tối đa 60.000 IU/kg/ngày.'],[5,'5–29','15.000 IU/kg/ngày, tối đa 30.000 IU/kg/ngày.'],[0,'<5','1 triệu IU mỗi 2–3 ngày.']],hd:'Vô niệu: 1 triệu IU sau mỗi lần lọc.',pd:'',crrt:''}]},
+etp:{p:'15–16',e:[
+ {s:'TL1',r:'1 g mỗi 24 giờ',b:[[31,'>30','Không cần điều chỉnh liều.'],[0,'≤30','500 mg mỗi ngày.']],hd:'500 mg mỗi ngày; nếu dùng trong vòng 6 giờ trước lọc, bổ sung 150 mg sau lọc.',pd:'',crrt:''},
+ {s:'TL2',r:'1 g mỗi 24 giờ',b:[[31,'>30','Không cần điều chỉnh liều.'],[0,'≤30','Không khuyến cáo sử dụng.']],hd:'Không khuyến cáo sử dụng.',pd:'',crrt:''},
+ {s:'TL4',r:'1 g mỗi 24 giờ',b:[[30,'30–90','1 g mỗi 24 giờ.'],[0,'<30','500 mg mỗi 24 giờ.']],hd:'500 mg mỗi 24 giờ (nếu dùng trong 6 giờ trước lọc, thêm 150 mg sau lọc).',pd:'',crrt:'500–1000 mg mỗi 24 giờ.'},
+ {s:'TL3',r:'1 g mỗi 24 giờ',b:[[30,'30–50','Không cần hiệu chỉnh.'],[10,'10–29','50–100% liều.'],[0,'<10','50% liều, hoặc 1 g × 3 lần/tuần.']],hd:'50% liều, hoặc 1 g × 3 lần/tuần.',pd:'50% liều, hoặc 1 g × 3 lần/tuần.',crrt:'50–100% liều.'}]},
+flu:{p:'16–17',e:[
+ {s:'TL1-2',r:'50–400 mg mỗi 24 giờ; nạp đến 800 mg',b:[[51,'>50','Liều thông thường.'],[0,'≤50','Giữ liều nạp; duy trì 50% liều thông thường.']],hd:'100% liều thông thường sau mỗi lần lọc; ngày không lọc chỉnh theo CrCl.',pd:'',crrt:''},
+ {s:'TL4',r:'100–400 mg mỗi 24 giờ',b:[[51,'>50','100–400 mg mỗi 24 giờ.'],[0,'≤50','50–200 mg mỗi 24 giờ.']],hd:'Ngày không lọc 50–200 mg mỗi 24 giờ; ngày lọc 100–400 mg sau lọc.',pd:'',crrt:'200–400 mg mỗi 24 giờ.'},
+ {s:'TL3',r:'50–400 mg/ngày, tối đa 800 mg',b:[[51,'>50','Liều thông thường.'],[10,'10–50','50–100% liều.'],[0,'<10','50% liều.']],hd:'50% liều hằng ngày, hoặc 100% liều × 3 lần/tuần sau lọc.',pd:'50% liều thông thường.',crrt:'400–800 mg mỗi 24 giờ (CVVHD/HDF).'}]},
+fos:{p:'17–18',e:[
+ {s:'TL1',r:'Nhẹ/tiết niệu: 2–4 g/ngày chia 2; nặng, đa kháng: đến 16 g/ngày chia 2–4 (mỗi lần ≤8 g)',b:[[60,'≥60','Không cần hiệu chỉnh.'],[40,'40–59','Giữ liều một lần, mỗi 12 giờ.'],[30,'30–39','Giữ liều một lần, mỗi 24 giờ.'],[20,'20–29','Giữ liều một lần, mỗi 36 giờ.'],[10,'10–19','Giữ liều một lần, mỗi 48 giờ.'],[0,'5–9','Giữ liều một lần, mỗi 75 giờ.']],hd:'2 g tĩnh mạch sau mỗi lần lọc.',pd:'',crrt:''},
+ {s:'TL2',r:'12–24 g/ngày chia 2–3 lần (viêm màng não 16–24 g chia 3–4)',b:[[41,'>40','Không cần hiệu chỉnh (thận trọng khi CrCl 40–80).'],[31,'≈40','70% liều, chia 2–3 lần.'],[21,'≈30','60% liều, chia 2–3 lần.'],[11,'≈20','40% liều, chia 2–3 lần.'],[0,'≈10','20% liều, chia 1–2 lần.']],hd:'Lọc ngắt quãng mỗi 48 giờ: 2 g vào cuối buổi lọc.',pd:'',crrt:'CVVHF dịch thay thế sau màng: không cần điều chỉnh.'},
+ {s:'TL3',r:'12–24 g/ngày chia 2–3 lần',b:[[41,'>40','Liều thông thường.'],[31,'31–40','70% liều, chia 2–3 lần.'],[21,'21–30','60% liều, chia 2–3 lần.'],[11,'11–20','40% liều, chia 2–3 lần.'],[0,'<10','20% liều, chia 1–2 lần.']],hd:'2 g sau lọc.',pd:'20% liều chia 1–2 lần.',crrt:'Không cần hiệu chỉnh.'}]},
+imi:{p:'18–19',e:[
+ {s:'TL1-2',ri:0,r:'Tổng 2000 mg/ngày (500 mg mỗi 6 giờ)',b:[[90,'≥90','500 mg mỗi 6 giờ.'],[60,'60–89','400 mg mỗi 6 giờ.'],[30,'30–59','300 mg mỗi 6 giờ.'],[15,'15–29','200 mg mỗi 6 giờ.'],[0,'<15','Không nên dùng trừ khi lọc máu trong vòng 48 giờ.']],hd:'Dùng liều của CrCl 15–29, sau lọc và mỗi 12 giờ kể từ khi kết thúc lọc.',pd:'',crrt:''},
+ {s:'TL1-2',ri:1,r:'Tổng 3000 mg/ngày (1 g mỗi 8 giờ)',b:[[90,'≥90','1000 mg mỗi 8 giờ.'],[60,'60–89','500 mg mỗi 6 giờ.'],[30,'30–59','500 mg mỗi 8 giờ.'],[15,'15–29','500 mg mỗi 12 giờ.'],[0,'<15','Không nên dùng trừ khi lọc máu trong vòng 48 giờ.']],hd:'Dùng liều của CrCl 15–29, sau lọc và mỗi 12 giờ kể từ khi kết thúc lọc.',pd:'',crrt:''},
+ {s:'TL1-2',ri:2,r:'Tổng 4000 mg/ngày (1 g mỗi 6 giờ)',b:[[90,'≥90','1000 mg mỗi 6 giờ.'],[60,'60–89','750 mg mỗi 8 giờ.'],[30,'30–59','500 mg mỗi 6 giờ.'],[15,'15–29','500 mg mỗi 12 giờ.'],[0,'<15','Không nên dùng trừ khi lọc máu trong vòng 48 giờ.']],hd:'Dùng liều của CrCl 15–29, sau lọc và mỗi 12 giờ kể từ khi kết thúc lọc.',pd:'',crrt:''},
+ {s:'TL4',r:'500 mg mỗi 6 giờ hoặc 1 g mỗi 8 giờ',b:[[90,'≥90','Liều thông thường.'],[60,'60–89','400 mg hoặc 500 mg mỗi 6 giờ.'],[30,'30–59','300 mg mỗi 6 giờ hoặc 500 mg mỗi 8 giờ.'],[15,'15–29','200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.'],[0,'<15','200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.']],hd:'200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.',pd:'',crrt:'500–1000 mg × 2 lần/ngày.'},
+ {s:'TL3',r:'500 mg mỗi 6 giờ hoặc 1 g mỗi 6–8 giờ',b:[[90,'≥90','Liều thông thường.'],[60,'60–89','400–500 mg mỗi 6 giờ hoặc 750 mg mỗi 8 giờ.'],[30,'30–59','300 mg mỗi 6 giờ hoặc 500 mg mỗi 6–8 giờ.'],[15,'15–29','200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.'],[0,'<15','200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ; bảo đảm lọc máu trong vòng 48 giờ.']],hd:'200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.',pd:'200 mg mỗi 6 giờ hoặc 500 mg mỗi 12 giờ.',crrt:'250 mg mỗi 6 giờ hoặc 500 mg mỗi 6–8 giờ (CVVHD/HDF).'}]},
+lvx:{p:'19–20',e:[
+ {s:'TL4',ri:0,r:'750 mg mỗi 24 giờ',b:[[50,'>50','750 mg mỗi 24 giờ.'],[20,'20–49','750 mg mỗi 48 giờ.'],[0,'<20','750 mg liều nạp, sau đó 500 mg mỗi 48 giờ.']],hd:'750 mg liều nạp, sau đó 500 mg mỗi 48 giờ.',pd:'',crrt:'750 mg liều nạp, sau đó 500 mg mỗi 48 giờ.'},
+ {s:'TL1-2',ri:1,r:'500 mg mỗi 24 giờ (nạp 500 mg)',b:[[51,'>50','Liều thông thường.'],[20,'20–50','250 mg mỗi 24 giờ.'],[10,'10–19','125 mg mỗi 24 giờ.'],[0,'<10','125 mg mỗi 24 giờ.']],hd:'125 mg mỗi 24 giờ; không cần liều bổ sung sau lọc.',pd:'125 mg mỗi 24 giờ (CAPD).',crrt:''},
+ {s:'TL1-2',r:'500 mg mỗi 12 giờ (nạp 500 mg)',b:[[51,'>50','Liều thông thường.'],[20,'20–50','250 mg mỗi 12 giờ.'],[10,'10–19','125 mg mỗi 12 giờ.'],[0,'<10','125 mg mỗi 12 giờ.']],hd:'125 mg mỗi 12 giờ; không cần liều bổ sung.',pd:'125 mg mỗi 12 giờ (CAPD).',crrt:''},
+ {s:'TL1-2',r:'250 mg mỗi 24 giờ (nạp 250 mg)',b:[[51,'>50','Liều thông thường.'],[20,'20–50','125 mg mỗi 24 giờ.'],[0,'<20','125 mg mỗi 48 giờ.']],hd:'125 mg mỗi 48 giờ.',pd:'125 mg mỗi 48 giờ.',crrt:''},
+ {s:'TL3',r:'250–500 mg mỗi 12–24 giờ',b:[[51,'>50','Liều thông thường.'],[20,'20–50','Khởi đầu 250–500 mg, sau đó 125 mg/ngày đến 250 mg mỗi 12–24 giờ.'],[10,'10–19','Khởi đầu 250–500 mg, sau đó 125 mg mỗi 12–48 giờ.'],[0,'<10','Khởi đầu 250–500 mg, sau đó 125 mg mỗi 24–48 giờ.']],hd:'Khởi đầu 250–500 mg, sau đó 125 mg mỗi 24–48 giờ.',pd:'Khởi đầu 250–500 mg, sau đó 125 mg mỗi 24–48 giờ.',crrt:'Nạp 500 mg, sau đó 250 mg mỗi 24 giờ.'}]},
+lzd:{p:'20',e:[{s:'TL1-4',r:'600 mg mỗi 12 giờ',b:[[0,'Mọi mức','Không cần điều chỉnh liều.']],hd:'Không cần điều chỉnh liều, sử dụng thận trọng.',pd:'Không cần điều chỉnh liều, sử dụng thận trọng.',crrt:'Không cần điều chỉnh liều, sử dụng thận trọng.'}]},
+mem:{p:'20–21',e:[
+ {s:'TL1-2',ri:0,r:'Đơn vị liều 1 g mỗi 8 giờ (0,5 g / 1 g / 2 g tuỳ chỉ định)',b:[[51,'>50','1 g mỗi 8 giờ.'],[26,'26–50','1 g mỗi 12 giờ (một đơn vị liều).'],[10,'10–25','0,5 g mỗi 12 giờ (½ đơn vị liều).'],[0,'<10','0,5 g mỗi 24 giờ (½ đơn vị liều).']],hd:'Một đơn vị liều (1 g) sau khi hoàn thành buổi lọc.',pd:'',crrt:''},
+ {s:'TL1-2',ri:1,r:'Viêm màng não: đơn vị liều 2 g mỗi 8 giờ',b:[[51,'>50','2 g mỗi 8 giờ.'],[26,'26–50','2 g mỗi 12 giờ.'],[10,'10–25','1 g mỗi 12 giờ.'],[0,'<10','1 g mỗi 24 giờ.']],hd:'Một đơn vị liều (2 g) sau khi hoàn thành buổi lọc.',pd:'',crrt:''},
+ {s:'TL4',ri:0,r:'0,5–1 g mỗi 8 giờ',b:[[51,'>50','Liều thông thường.'],[26,'26–50','0,5–1 g mỗi 12 giờ.'],[10,'10–25','0,25–0,5 g mỗi 12 giờ.'],[0,'<10','0,25–0,5 g mỗi 24 giờ.']],hd:'0,5 g mỗi 24 giờ; ngày lọc dùng sau lọc.',pd:'',crrt:'1 g mỗi 12 giờ.'},
+ {s:'TL4',ri:1,r:'Viêm màng não 2 g mỗi 8 giờ',b:[[51,'>50','2 g mỗi 8 giờ.'],[26,'26–50','2 g mỗi 12 giờ.'],[10,'10–25','1 g mỗi 12 giờ.'],[0,'<10','1 g mỗi 24 giờ.']],hd:'0,5 g mỗi 24 giờ; ngày lọc dùng sau lọc (như in trong tài liệu).',pd:'',crrt:'1 g mỗi 12 giờ.'},
+ {s:'TL3',r:'500 mg – 1 g mỗi 8 giờ',b:[[51,'>50','Liều thông thường.'],[26,'26–50','500 mg – 2 g mỗi 12 giờ.'],[10,'10–25','500 mg – 1 g mỗi 12 giờ hoặc 500 mg mỗi 8 giờ.'],[0,'<10','500 mg – 1 g mỗi 24 giờ.']],hd:'500 mg – 1 g mỗi 24 giờ hoặc 1–2 g sau lọc.',pd:'500 mg – 1 g mỗi 24 giờ.',crrt:'1 g mỗi 12 giờ (CVVHDF).'}]},
+mtz:{p:'21–22',e:[
+ {s:'TL1-2',r:'Tiêm 500 mg mỗi 8 giờ',b:[[0,'Mọi mức','Không cần điều chỉnh liều.']],hd:'Không cần điều chỉnh liều; dùng sau lọc.',pd:'Không cần hiệu chỉnh liều.',crrt:''},
+ {s:'TL4',r:'Tiêm 7,5 mg/kg mỗi 6 giờ',b:[[10,'≥10','7,5 mg/kg mỗi 6 giờ.'],[0,'<10','7,5 mg/kg mỗi 12 giờ.']],hd:'7,5 mg/kg mỗi 12 giờ.',pd:'',crrt:'7,5 mg/kg mỗi 6 giờ.'},
+ {s:'TL3',r:'Tiêm 500 mg mỗi 8 giờ',b:[[0,'Mọi mức','Không cần chỉnh liều.']],hd:'Không cần chỉnh liều.',pd:'Không cần chỉnh liều.',crrt:'Không cần chỉnh liều.'}]},
+mxf:{p:'22',e:[{s:'TL1-4',r:'400 mg mỗi 24 giờ',b:[[0,'Mọi mức','Không cần hiệu chỉnh liều.']],hd:'Không cần hiệu chỉnh liều.',pd:'Không cần hiệu chỉnh liều.',crrt:'Không cần hiệu chỉnh liều.'}]},
+tzp:{p:'22–23',e:[
+ {s:'TL1-2',r:'4,5 g mỗi 6–8 giờ tuỳ chỉ định',b:[[41,'>40','Không cần điều chỉnh liều.'],[20,'20–40','Tối đa 4,5 g mỗi 8 giờ.'],[0,'<20','Tối đa 4,5 g mỗi 12 giờ.']],hd:'Liều như khuyến cáo theo CrCl (bệnh nhân lọc máu thường ứng với CrCl <20: tối đa 4,5 g mỗi 12 giờ), thêm 2,25 g sau mỗi chu kỳ lọc.',pd:'',crrt:''},
+ {s:'TL4',ri:1,r:'3,375 g mỗi 6 giờ',b:[[41,'>40','3,375 g mỗi 6 giờ.'],[20,'20–40','2,25 g mỗi 6 giờ.'],[0,'<20','2,25 g mỗi 8 giờ.']],hd:'2,25 g mỗi 12 giờ, thêm 0,75 g sau lọc.',pd:'2,25 g mỗi 12 giờ (CAPD).',crrt:'2,25 g mỗi 6 giờ.'},
+ {s:'TL4',ri:0,r:'Pseudomonas: 4,5 g mỗi 6 giờ',b:[[41,'>40','4,5 g mỗi 6 giờ.'],[20,'20–40','3,375 g mỗi 6 giờ.'],[0,'<20','2,25 g mỗi 6 giờ.']],hd:'2,25 g mỗi 8 giờ, thêm 0,75 g sau lọc.',pd:'2,25 g mỗi 8 giờ (CAPD).',crrt:'MIC <16: 3,375 g mỗi 6 giờ.'},
+ {s:'TL4',r:'Truyền kéo dài: 4,5 g (30 phút) rồi 3,375 g (4 giờ) mỗi 8 giờ',b:[[20,'≥20','Không chỉnh liều.'],[0,'<20','3,375 g (truyền 4 giờ) mỗi 12 giờ.']],hd:'3,375 g (truyền 4 giờ) mỗi 12 giờ.',pd:'',crrt:'4,5 g (truyền 4 giờ) mỗi 8 giờ.'},
+ {s:'TL3',r:'4,5 g mỗi 6–8 giờ',b:[[41,'>40','Không cần điều chỉnh liều.'],[20,'20–40','4,5 g mỗi 8 giờ.'],[0,'<20','4,5 g mỗi 12 giờ.']],hd:'4,5 g mỗi 12 giờ.',pd:'4,5 g mỗi 12 giờ.',crrt:'4,5 g mỗi 8 giờ hoặc 2,25–3,375 g mỗi 6 giờ (CVVHD/HDF).'}]},
+smx:{p:'23–24',e:[
+ {s:'TL1-2',r:'960 mg mỗi 12 giờ',b:[[31,'>30','960 mg mỗi 12 giờ.'],[15,'15–30','480 mg mỗi 12 giờ.'],[0,'<15','Không khuyến cáo sử dụng.']],hd:'',pd:'',crrt:''},
+ {s:'TL3',r:'960 mg × 2 lần/ngày (viêm phổi Pneumocystis 120 mg/kg/ngày)',b:[[31,'>30','Không cần hiệu chỉnh.'],[15,'15–30','50% liều (Pneumocystis: 60 mg/kg × 2 lần/ngày × 3 ngày, sau đó 30 mg/kg × 2 lần/ngày).'],[0,'<15','50% liều, chỉ dùng khi có sẵn phương tiện lọc máu (Pneumocystis: 30 mg/kg × 2 lần/ngày).']],hd:'Liều như CrCl <15.',pd:'Liều như CrCl <15.',crrt:'Liều như CrCl 15–30.'},
+ {s:'TL4',r:'960 mg mỗi 12 giờ; 30–120 mg/kg/ngày tuỳ chỉ định',b:[[30,'≥30','30–120 mg/kg/ngày chia mỗi 6–12 giờ.'],[10,'10–29','30–120 mg/kg/ngày chia mỗi 12 giờ.'],[0,'<10','Không khuyến cáo.']],hd:'Không khuyến cáo.',pd:'',crrt:'30 mg/kg mỗi 8 giờ.'}]},
+tei:{p:'25',e:[
+ {s:'TL1',r:'Nạp 6 mg/kg (thường 400 mg); duy trì 6 mg/kg/ngày hoặc 3 mg/kg/ngày',b:[[61,'>60','Tài liệu không ghi chỉnh liều ở mức này.'],[40,'40–60','Ngày 1–3 liều thông thường; từ ngày 4: ½ liều mỗi 24 giờ hoặc liều thông thường mỗi 48 giờ.'],[21,'21–39','Ngày 1–3 liều thông thường; từ ngày 4: ⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.'],[0,'≤20','Ngày 1–3 liều thông thường; từ ngày 4: ⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ; giám sát nồng độ thuốc.']],hd:'Từ ngày 4: ⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.',pd:'CAPD: liều đơn 400 mg; tuần 1: 20 mg/L mỗi túi dịch; tuần 2: 20 mg/L túi xen kẽ; tuần 3: 20 mg/L túi ban đêm.',crrt:''},
+ {s:'TL3',r:'Nạp 6–12 mg/kg mỗi 12 giờ × 3–5 liều; duy trì 6–12 mg/kg/ngày',b:[[81,'>80','Liều thông thường.'],[30,'30–80','Ngày 1–4 không chỉnh; sau ngày 4: ½ liều mỗi 24 giờ hoặc liều thông thường mỗi 48 giờ.'],[0,'<30','Ngày 1–4 không chỉnh; sau ngày 4: ⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.']],hd:'⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.',pd:'⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.',crrt:'⅓ liều mỗi 24 giờ hoặc liều thông thường mỗi 72 giờ.'}]},
+tob:{p:'25–26',e:[
+ {s:'TL1-2',r:'3 mg/kg/ngày chia 3 lần (tối đa 5 mg/kg/ngày)',b:[[81,'>80','1 mg/kg mỗi 8 giờ.'],[40,'40–80','1 mg/kg mỗi 12 giờ.'],[25,'25–39','1 mg/kg mỗi 18 giờ.'],[15,'15–24','1 mg/kg mỗi 24 giờ.'],[10,'10–14','1 mg/kg mỗi 36 giờ.'],[5,'5–9','1 mg/kg mỗi 48 giờ.'],[0,'<5','1 mg/kg mỗi 72 giờ.']],hd:'',pd:'',crrt:''},
+ {s:'TL4',r:'Liều 1 lần/ngày 5,1 mg/kg (7 mg/kg nếu nặng)',b:[[81,'>80','5,1 mg/kg mỗi 24 giờ.'],[60,'60–80','4 mg/kg mỗi 24 giờ.'],[40,'40–59','3–5 mg/kg mỗi 24 giờ.'],[30,'30–39','2,5 mg/kg mỗi 24 giờ.'],[20,'20–29','4 mg/kg mỗi 48 giờ.'],[10,'10–19','3 mg/kg mỗi 48 giờ.'],[0,'<10','2 mg/kg mỗi 72 giờ.']],hd:'1,7–2 mg/kg mỗi 48 giờ, thêm 0,85–1 mg/kg sau lọc; nếu liều rơi vào ngày lọc: 1,7–2 mg/kg trước lọc, 0,85–1 mg/kg sau lọc.',pd:'',crrt:''},
+ {s:'TL3',r:'3 mg/kg/ngày chia 3 lần',b:[[51,'>50','Liều thông thường.'],[20,'20–50','Nạp 1–2 mg/kg, sau đó theo nồng độ thuốc.'],[0,'<20','Nạp 1 mg/kg, sau đó theo nồng độ thuốc.']],hd:'Nạp 1 mg/kg, sau đó theo nồng độ thuốc, dùng sau lọc.',pd:'Nạp 1 mg/kg, sau đó theo nồng độ thuốc.',crrt:'1,5–2 mg/kg mỗi 24 giờ và theo dõi nồng độ.'}]},
+tgc:{p:'26',e:[{s:'TL1-2',r:'Nạp 100 mg, duy trì 50 mg mỗi 12 giờ',b:[[0,'Mọi mức','Không cần hiệu chỉnh.']],hd:'Không cần hiệu chỉnh.',pd:'Không cần hiệu chỉnh.',crrt:'Không cần hiệu chỉnh.'}]},
+van:{p:'27',e:[
+ {s:'TL2',r:'15–20 mg/kg mỗi 8–12 giờ (≤2 g/liều); nặng: nạp 25–30 mg/kg',b:[[51,'>50','Liều thông thường.'],[30,'30–50','15 mg/kg mỗi 12 giờ.'],[10,'10–29','15 mg/kg mỗi 24 giờ.'],[0,'<10','10–15 mg/kg, khoảng cách theo phương pháp lọc và nồng độ thuốc.']],hd:'10–15 mg/kg, khoảng cách theo chức năng thận còn lại và nồng độ thuốc.',pd:'10–15 mg/kg, khoảng cách theo chức năng thận còn lại và nồng độ thuốc.',crrt:'15 mg/kg, khoảng cách theo chức năng thận còn lại và nồng độ thuốc.'},
+ {s:'TL1',r:'500 mg mỗi 6 giờ hoặc 1 g mỗi 12 giờ; nạp 15 mg/kg',b:[[0,'Suy thận','Liều duy trì (mg/24 giờ) ≈ 15 × CrCl: ví dụ CrCl 50 → 770 mg; 30 → 465 mg; 10 → 155 mg/24 giờ. Vô niệu: 1 g mỗi 7–10 ngày. Đáy <10 µg/mL; MRSA 15–20 µg/mL.']],hd:'',pd:'',crrt:''},
+ {s:'TL3',r:'1–1,5 g mỗi 12 giờ',b:[[51,'>50','Liều thông thường.'],[20,'20–50','0,5–1 g mỗi 12–24 giờ.'],[10,'10–19','0,5–1 g mỗi 24–48 giờ.'],[0,'<10','0,5–1 g mỗi 48–96 giờ.']],hd:'0,5–1 g mỗi 48–96 giờ.',pd:'0,5–1 g mỗi 48–96 giờ.',crrt:'1 g mỗi ngày (CVVHD/HDF).'}]}
+};
+const DIFF={
+tzp:'HD BVLKTW đặt tờ thông tin sản phẩm (eMC) lên đầu: giữ 4,5 g và giãn khoảng cách (CrCl 20–40: tối đa 4,5 g mỗi 8 giờ; <20: tối đa 4,5 g mỗi 12 giờ; HD thêm 2,25 g sau lọc). Nhãn FDA và Sanford giảm liều đơn vị (2,25–3,375 g mỗi 6–8 giờ; HD thêm 0,75 g).',
+lvx:'Phác đồ 500 mg/ngày theo tờ thông tin sản phẩm châu Âu (trong HD BVLKTW) giảm còn 125 mg mỗi 24 giờ khi CrCl <20 và khi lọc máu; nhãn FDA dùng 250 mg mỗi 48 giờ.',
+etp:'Tờ thông tin sản phẩm tại Anh (eMC) không khuyến cáo dùng khi CrCl ≤30 và khi lọc máu; tờ thông tin tại Việt Nam, Sanford và nhãn FDA dùng 500 mg/ngày.',
+col:'HD BVLKTW tính theo triệu IU: HD ngày không lọc 2,25 triệu IU/ngày, ngày lọc 3 triệu IU; đồng thuận polymyxin 2019 cao hơn (≈ 3,95 triệu IU/ngày, thêm 40–50 mg CBA sau lọc). CRRT: eMC dùng như người bình thường (9 triệu IU/ngày), đồng thuận 2019 là ≈ 13,3 triệu IU/ngày.',
+fep:'Theo tờ thông tin sản phẩm (trong HD BVLKTW), HD dùng 500 mg mỗi 24 giờ cho mọi phác đồ; Sanford và nhãn FDA dùng 1 g mỗi 24 giờ cho sốt giảm bạch cầu.',
+tei:'Tờ thông tin tại Việt Nam (trong HD BVLKTW) chỉnh từ ngày 4 với ngưỡng 40–60 và <40 mL/phút; SmPC EMA và Renal Drug Handbook dùng ngưỡng 30–80 và <30.',
+van:'Tờ thông tin tại Việt Nam tính liều duy trì ≈ 15 × CrCl mg/ngày và theo nồng độ đáy; đồng thuận ASHP/IDSA 2020 khuyến cáo chỉnh theo AUC 400–600.',
+mtz:'Trong HD BVLKTW, Sanford giảm còn 7,5 mg/kg mỗi 12 giờ khi CrCl <10 và khi HD; tờ thông tin sản phẩm và Renal Drug Handbook không chỉnh liều.',
+smx:'Sanford (trong HD BVLKTW) không khuyến cáo khi CrCl <10 và khi HD; Renal Drug Handbook cho dùng 50% liều nếu có phương tiện lọc máu.',
+ami:'Các phác đồ amikacin trong HD BVLKTW (Sanford, Renal Drug Handbook, tờ thông tin sản phẩm) khác nhau đáng kể; luôn theo dõi nồng độ thuốc.',
+mem:'Sanford ghi HD 0,5 g mỗi 24 giờ cho cả phác đồ viêm màng não; tờ thông tin sản phẩm dùng một đơn vị liều (đến 2 g) sau lọc.'
+};
+const NEWD=[
+ {id:'amx',n:'Amoxicillin (uống)',g:'Penicillin',after:'amc'},
+ {id:'cxp',n:'Cefuroxime (uống)',g:'Cephalosporin thế hệ 2',after:'cxm'},
+ {id:'fos',n:'Fosfomycin (tĩnh mạch)',g:'Phosphonic',after:'smx'},
+ {id:'tob',n:'Tobramycin',g:'Aminoglycoside',after:'gen'},
+ {id:'flu',n:'Fluconazol (kháng nấm)',g:'Azole kháng nấm',after:'tgc'}];
+const toReg=e=>({r:e.r,b:e.b,hd:e.hd||NM,pd:e.pd||NM,crrt:e.crrt||NM});
+NEWD.forEach(x=>{const i=D.findIndex(d=>d.id===x.after);D.splice(i+1,0,{id:x.id,n:x.n,g:x.g,regs:[toReg(G[x.id].e[0])],basis:[],only:1})});
+$('drug').innerHTML=D.map(d=>`<option value="${d.id}">${esc(d.n)}</option>`).join('');
+const GSRC='Hướng dẫn hiệu chỉnh liều kháng sinh trên bệnh nhân suy thận, Bệnh viện Lão khoa Trung ương 2021';
+const GURL='https://benhvienlaokhoa.vn/huong-dan-hieu-chinh-lieu-khang-sinh-tren-benh-nhan-suy-than-tai-bvlktw';
+
+function band(reg,c){const r=Math.round(c);const i=reg.b.findIndex(b=>r>=b[0]);return i<0?reg.b.length-1:i}
+function doseFor(d,regI,res){
+  const reg=d.regs[regI]||d.regs[0];
+  if(st.rrt!=='none')return{txt:reg[st.rrt],lab:RRT[st.rrt],i:-1,reg};
+  if(!res)return{txt:'Nhập tuổi, cân nặng và creatinin.',lab:'',i:-1,reg};
+  const i=band(reg,res.crcl);return{txt:reg.b[i][2],lab:'CrCl '+reg.b[i][1],i,reg};
+}
+function gPick(d,regI,res){
+  const g=G[d.id];if(!g)return[];
+  const es=g.e.filter(e=>e.ri===undefined||e.ri===regI),out=[];
+  for(const e of es){
+    if(st.rrt!=='none'){if(e[st.rrt])out.push({e,t:e[st.rrt],lab:RRT[st.rrt],i:-1})}
+    else if(res){const i=band(e,res.crcl);out.push({e,t:e.b[i][2],lab:'CrCl '+e.b[i][1],i})}
+  }
+  return out;
+}
+function head(d,regI,res){
+  const gp=gPick(d,regI,res);
+  if(gp.length)return{g:1,txt:gp[0].t,lab:gp[0].lab,i:gp[0].i,reg:gp[0].e,e:gp[0].e,rest:gp.slice(1)};
+  const ds=doseFor(d,regI,res);
+  let why=!G[d.id]?'Hướng dẫn BVLKTW không có thuốc này.':(st.rrt!=='none'?'Hướng dẫn BVLKTW không đề cập liều khi '+RRT[st.rrt].toLowerCase()+'.':'');
+  if(!res&&st.rrt==='none')why='';
+  const fe=G[d.id]&&G[d.id].e.find(e=>e.ri===undefined||e.ri===regI);
+  return{g:0,txt:ds.txt,lab:ds.lab,i:ds.i,reg:ds.reg,why,ds,gfirst:fe};
+}
+const tag=s=>TLN[s]+(s==='TL1-4'?'':' ('+s+')');
+function bandRows(reg,i,blank){
+  const rows=reg.b.map((b,j)=>`<tr class="${j===i?'on':''}"><td class="c">${esc(b[1])}</td><td>${esc(b[2])}</td></tr>`);
+  [['hd','Thận nhân tạo (HD)'],['pd','Lọc màng bụng (PD)'],['crrt','Lọc máu liên tục (CRRT)']].forEach(([k,l])=>rows.push(`<tr class="${st.rrt===k?'on':''}"><td class="c">${l}</td><td>${esc(reg[k]||blank)}</td></tr>`));
+  return rows.join('');
+}
+
+function drawRuler(reg,res,i){
+  const s=$('ruler'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const L=8,R=W-8,MAX=130,x=v=>L+(R-L)*Math.min(v,MAX)/MAX,y0=36,h=34;
+  const edges=reg.b.map(b=>b[0]);
+  let o='';
+  reg.b.forEach((b,j)=>{const lo=b[0],hi=j===0?MAX:edges[j-1];const x1=x(lo),x2=x(hi),on=j===i;
+    o+=`<rect x="${x1+1}" y="${y0}" width="${Math.max(0,x2-x1-2)}" height="${h}" rx="4" fill="${on?'var(--blue)':j%2?'var(--kidsoft)':'color-mix(in srgb,var(--kid) 22%,var(--bg))'}"/>`;
+    const lb=b[1].replace(/ \(.*\)/,'');
+    if(x2-x1>(W<520?44:52))o+=`<text x="${(x1+x2)/2}" y="${y0+h/2+5}" text-anchor="middle" font-size="13" font-weight="600" fill="${on?'#fff':'var(--ink)'}" style="stroke:none">${esc(lb)}</text>`});
+  const ticks=W<520?[0,30,60,90,120]:[0,15,30,45,60,75,90,105,120];
+  ticks.forEach(t=>{o+=`<line x1="${x(t)}" x2="${x(t)}" y1="${y0+h}" y2="${y0+h+6}" stroke="var(--mute)"/><text x="${x(t)}" y="${y0+h+22}" text-anchor="middle" font-size="13" fill="var(--mute)">${t}</text>`});
+  if(res){const mx=x(res.crcl),lab='Bệnh nhân: '+fmt(res.crcl,0)+(res.crcl>MAX?'+':'');const anc=mx<90?'start':mx>W-90?'end':'middle';
+    o+=`<g id="mk"><line x1="${mx}" x2="${mx}" y1="22" y2="${y0+h+2}" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${mx}" cy="22" r="5" fill="var(--ink)"/><text x="${mx}" y="13" text-anchor="${anc}" font-size="13" font-weight="700" fill="var(--ink)">${esc(lab)}</text></g>`}
+  s.innerHTML=o;
+}
+let last={};
+function render(){
+  const res=calc(),d=D.find(x=>x.id===st.drug)||D[0],ri=+st.reg;
+  if(res){$('crcl').innerHTML=fmt(res.crcl,0)+'<small>mL/phút</small>';$('egfr').textContent=fmt(res.egfr,0)+' mL/phút/1,73 m²';$('stage').textContent=res.stg;$('wused').textContent='Cockcroft-Gault dùng '+res.wl+'; creatinin '+fmt(res.scrmg,2)+' mg/dL.'}
+  else{$('crcl').innerHTML='–<small>mL/phút</small>';$('egfr').textContent='–';$('stage').textContent='–';$('wused').textContent='Cần tuổi, cân nặng và creatinin để tính.'}
+  $('sample').hidden=!isSample;
+  const h=head(d,ri,res),ds=doseFor(d,ri,res);
+  $('regbox').style.display=d.regs.length>1?'':'none';
+  $('dosek').textContent=st.rrt!=='none'?'Liều khuyến cáo khi '+(h.lab||RRT[st.rrt]):'Liều khuyến cáo cho bệnh nhân này'+(h.lab?' ('+h.lab+' mL/phút)':'');
+  $('dosetxt').textContent=h.txt;
+  $('dosesrc').innerHTML=h.g?`Căn cứ chính: <a href="${GURL}" target="_blank" rel="noopener">HD BV Lão khoa TW 2021</a>, trang ${esc(G[d.id].p)}, mục ${esc(tag(h.e.s))}; phác đồ ${esc(h.e.r)}.`:(h.why?esc(h.why)+' Liều theo nguồn tham khảo bên dưới.':'');
+  $('gother').innerHTML=h.g&&h.rest.length?'<h3 class="bh">Các tài liệu khác trong hướng dẫn BVLKTW</h3><ul class="src">'+h.rest.map(o=>`<li><b>${esc(tag(o.e.s))}</b>, ${esc(o.e.r)}: ${esc(o.t)}</li>`).join('')+'</ul>':'';
+  let fl='';
+  if(DIFF[d.id])fl+=`<div class="flag"><b>Khác biệt giữa các nguồn.</b> ${esc(DIFF[d.id])}</div>`;
+  if(d.warn)fl+=`<div class="flag"><b>Lưu ý.</b> ${esc(d.warn)}</div>`;
+  $('flag').innerHTML=fl;
+  const ge=h.g?h.e:h.gfirst;
+  $('gtitle').textContent=ge?'Bảng liều theo HD BVLKTW, '+tag(ge.s)+': '+ge.r:'Bảng liều theo nguồn tham khảo';
+  $('bands').tBodies[0].innerHTML=ge?bandRows(ge,h.g?h.i:(res&&st.rrt==='none'?band(ge,res.crcl):-1),NM):bandRows(ds.reg,ds.i,'');
+  const intl=!d.only;
+  $('intl').hidden=!intl||!ge;
+  if(intl){
+    $('itxt').textContent='Liều cho bệnh nhân này theo nguồn tham khảo: '+ds.txt;
+    $('ibands').tBodies[0].innerHTML=bandRows(ds.reg,ds.i,'');
+    $('src').innerHTML=d.basis.map(s=>`<li><a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])}</a>: ${esc(s[1])}</li>`).join('');
+  }
+  if(!ge){$('intl').hidden=true;$('srcB').innerHTML=d.basis.map(s=>`<li><a href="${esc(s[2])}" target="_blank" rel="noopener">${esc(s[0])}</a>: ${esc(s[1])}</li>`).join('');$('srcBw').hidden=false}else{$('srcBw').hidden=true}
+  $('note').textContent=d.note||'';
+  const rreg=ge||ds.reg,ri2=ge?(res&&st.rrt==='none'?band(ge,res.crcl):-1):ds.i;
+  drawRuler(rreg,res,ri2);
+  $('rulercap').textContent=st.rrt!=='none'?'Bệnh nhân đang '+RRT[st.rrt].toLowerCase()+': liều theo phương thức lọc, không theo thước CrCl.':'Thước CrCl (mL/phút) theo '+(ge?'HD BVLKTW, '+tag(ge.s):'nguồn tham khảo')+' cho '+d.n+'. Ô xanh là mức của bệnh nhân.';
+  $('alltbl').tBodies[0].innerHTML=D.map(x=>{const y=head(x,0,res);return`<tr><td>${esc(x.n)}</td><td>${esc(y.txt)}</td><td>${y.g?'BVLKTW, '+esc(y.e.s):'Tham khảo'}</td><td>${DIFF[x.id]||x.warn?'<span class="tag w">Có lưu ý</span>':''}</td></tr>`}).join('');
+  last={res,d,h,ds};
+  try{if(!isSample)localStorage.setItem('lks-state',JSON.stringify(st))}catch(e){}
+}
+
+function upd(k,v){st[k]=v;if(k!=='drug'&&k!=='reg'&&k!=='rrt')isSample=false;render()}
+['age','wt','ht','scr'].forEach(id=>$(id).addEventListener('input',e=>upd(id,e.target.value)));
+$('wb').addEventListener('change',e=>{isSample=false;upd('wb',e.target.value)});
+$('rrt').addEventListener('change',e=>upd('rrt',e.target.value));
+$('drug').addEventListener('change',e=>{st.drug=e.target.value;st.reg=0;fillReg();render()});
+$('reg').addEventListener('change',e=>upd('reg',+e.target.value));
+$('sex').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg('sex',b.dataset.v);isSample=false;upd('sex',b.dataset.v)});
+$('unit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===st.unit)return;const v=+st.scr;if(v>0)st.scr=b.dataset.v==='mg'?+(v/88.4).toFixed(2):Math.round(v*88.4);$('scr').value=st.scr;setSeg('unit',b.dataset.v);isSample=false;upd('unit',b.dataset.v)});
+$('reset').addEventListener('click',()=>{st={...EX,age:'',wt:'',ht:'',scr:'',drug:st.drug,reg:st.reg};isSample=false;try{localStorage.removeItem('lks-state')}catch(e){}fill();render();$('age').focus()});
+$('copy').addEventListener('click',async()=>{
+  const {res,d,h:hh,ds}=last;const sx=st.sex==='f'?'nữ':'nam',u=st.unit==='umol'?'µmol/L':'mg/dL';
+  let t=`BN ${sx}, ${st.age} tuổi, ${st.wt} kg, creatinin ${st.scr} ${u}.`+(res?` CrCl (Cockcroft-Gault) ≈ ${fmt(res.crcl,0)} mL/phút; eGFR CKD-EPI 2021 ≈ ${fmt(res.egfr,0)} mL/phút/1,73 m² (${res.stg}).`:'')+(st.rrt!=='none'?` Đang ${RRT[st.rrt]}.`:'');
+  t+=`\n${d.n}: ${hh.txt}`;
+  if(hh.g){t+=`\nCăn cứ chính: ${GSRC}, trang ${G[d.id].p}, ${tag(hh.e.s)} (${hh.e.r}).`;hh.rest.forEach(o=>{t+=`\n- ${tag(o.e.s)}, ${o.e.r}: ${o.t}`})}
+  else{t+=`\n${hh.why}`;d.basis.forEach(s=>{t+=`\n- ${s[0]}: ${s[1]}`})}
+  if(hh.g&&!d.only)t+=`\nTham khảo thêm (nhãn FDA/EMA, hướng dẫn quốc tế): ${ds.txt}`;
+  if(DIFF[d.id])t+=`\nKhác biệt giữa các nguồn: ${DIFF[d.id]}`;
+  if(d.warn)t+=`\nLưu ý: ${d.warn}`;
+  t+='\nCông cụ hỗ trợ, cần đối chiếu lâm sàng.';
+  let ok=false;try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
+  if(!ok){try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.top='0';ta.style.opacity='0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);ok=document.execCommand('copy');document.body.removeChild(ta)}catch(e){}}
+  $('copymsg').textContent=ok?'Đã sao chép.':'Trình duyệt không cho sao chép tự động.'
+});
+fill();render();
+if(window.ResizeObserver){new ResizeObserver(()=>{if(last.d)render()}).observe($('fig'))}else{window.addEventListener('resize',()=>{if(last.d)render()})}
+}
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+</body>
+</html>
