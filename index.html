@@ -53,6 +53,10 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--blue);outl
 .unit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .unit .seg{width:150px}
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
+#gfrbox{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--bluesoft);border-left:4px solid var(--blue)}
+#gfrbox label{margin-top:0}
+#gfrbox.man{background:var(--warnsoft);border-left-color:var(--warn)}
+.unit .btn{white-space:nowrap}
 .res{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:18px;align-items:end}
 .big{font-size:clamp(48px,7vw,76px);font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--kid);white-space:nowrap}
 :root[data-theme=dark] .big{color:#f0a3ae}
@@ -131,6 +135,11 @@ tr.on td.c{color:var(--blue)}
       <option value="auto">Tự động (IBW / cân nặng hiệu chỉnh nếu có chiều cao)</option>
       <option value="abw">Cân nặng thực tế</option>
     </select>
+    <div id="gfrbox">
+      <label for="gfr">Mức lọc cầu thận dùng để chỉnh liều (mL/phút)</label>
+      <div class="unit"><input id="gfr" type="number" inputmode="decimal" min="0" max="250" step="1" placeholder="Tự điền theo CrCl"><button type="button" class="btn" id="gfrauto">Theo CrCl</button></div>
+      <p class="hint" id="gfrhint">Tự điền bằng CrCl Cockcroft-Gault. Có thể sửa tay (ví dụ CrCl đo nước tiểu 24 giờ); liều bên phải tính theo ô này.</p>
+    </div>
     <label for="rrt">Lọc máu</label>
     <select id="rrt">
       <option value="none">Không lọc máu</option>
@@ -306,7 +315,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(x,d)=>x.toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:0});
 const RRT={none:'',hd:'Thận nhân tạo ngắt quãng (HD)',pd:'Lọc màng bụng (PD)',crrt:'Lọc máu liên tục (CRRT)'};
-const EX={age:72,sex:'m',wt:55,ht:'',scr:168,unit:'umol',wb:'auto',rrt:'none',drug:'mem',reg:0};
+const EX={age:72,sex:'m',wt:55,ht:'',scr:168,unit:'umol',wb:'auto',rrt:'none',drug:'mem',reg:0,gfr:'',gman:false};
 let st={...EX},isSample=true;
 try{const s=JSON.parse(localStorage.getItem('lks-state')||'null');if(s&&typeof s==='object'){st={...EX,...s};isSample=false}}catch(e){}
 
@@ -473,7 +482,7 @@ function band(reg,c){const r=Math.round(c);const i=reg.b.findIndex(b=>r>=b[0]);r
 function doseFor(d,regI,res){
   const reg=d.regs[regI]||d.regs[0];
   if(st.rrt!=='none')return{txt:reg[st.rrt],lab:RRT[st.rrt],i:-1,reg};
-  if(!res)return{txt:'Nhập tuổi, cân nặng và creatinin.',lab:'',i:-1,reg};
+  if(!res)return{txt:'Nhập tuổi, cân nặng và creatinin (hoặc nhập mức lọc cầu thận).',lab:'',i:-1,reg};
   const i=band(reg,res.crcl);return{txt:reg.b[i][2],lab:'CrCl '+reg.b[i][1],i,reg};
 }
 function gPick(d,regI,res){
@@ -512,19 +521,28 @@ function drawRuler(reg,res,i){
     if(x2-x1>(W<520?44:52))o+=`<text x="${(x1+x2)/2}" y="${y0+h/2+5}" text-anchor="middle" font-size="13" font-weight="600" fill="${on?'#fff':'var(--ink)'}" style="stroke:none">${esc(lb)}</text>`});
   const ticks=W<520?[0,30,60,90,120]:[0,15,30,45,60,75,90,105,120];
   ticks.forEach(t=>{o+=`<line x1="${x(t)}" x2="${x(t)}" y1="${y0+h}" y2="${y0+h+6}" stroke="var(--mute)"/><text x="${x(t)}" y="${y0+h+22}" text-anchor="middle" font-size="13" fill="var(--mute)">${t}</text>`});
-  if(res){const mx=x(res.crcl),lab='Bệnh nhân: '+fmt(res.crcl,0)+(res.crcl>MAX?'+':'');const anc=mx<90?'start':mx>W-90?'end':'middle';
+  if(res){const mx=x(res.crcl),lab='Bệnh nhân: '+fmt(res.crcl,0)+(res.crcl>MAX?'+':'')+(res.man?' (nhập tay)':'');const anc=mx<90?'start':mx>W-90?'end':'middle';
     o+=`<g id="mk"><line x1="${mx}" x2="${mx}" y1="22" y2="${y0+h+2}" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${mx}" cy="22" r="5" fill="var(--ink)"/><text x="${mx}" y="13" text-anchor="${anc}" font-size="13" font-weight="700" fill="var(--ink)">${esc(lab)}</text></g>`}
   s.innerHTML=o;
 }
 let last={};
+function eff(res){
+  const m=+st.gfr;
+  if(st.gman&&st.gfr!==''&&m>=0)return{crcl:m,man:true,calc:res};
+  return res?{crcl:res.crcl,man:false,calc:res}:null;
+}
 function render(){
-  const res=calc(),d=D.find(x=>x.id===st.drug)||D[0],ri=+st.reg;
-  if(res){$('crcl').innerHTML=fmt(res.crcl,0)+'<small>mL/phút</small>';$('egfr').textContent=fmt(res.egfr,0)+' mL/phút/1,73 m²';$('stage').textContent=res.stg;$('wused').textContent='Cockcroft-Gault dùng '+res.wl+'; creatinin '+fmt(res.scrmg,2)+' mg/dL.'}
+  const res0=calc(),d=D.find(x=>x.id===st.drug)||D[0],ri=+st.reg,res=eff(res0);
+  if(!st.gman)$('gfr').value=res0?Math.round(res0.crcl):'';
+  $('gfrbox').classList.toggle('man',!!(res&&res.man));
+  $('gfrauto').hidden=!(res&&res.man);
+  $('gfrhint').textContent=res&&res.man?'Đang dùng giá trị nhập tay'+(res0?' (CrCl Cockcroft-Gault tính được: '+fmt(res0.crcl,0)+' mL/phút)':'')+'. Bấm "Theo CrCl" để tự điền lại. Sửa tuổi, cân nặng, giới hoặc creatinin cũng tự điền lại.':'Tự điền bằng CrCl Cockcroft-Gault. Có thể sửa tay (ví dụ CrCl đo nước tiểu 24 giờ); liều bên phải tính theo ô này.';
+  if(res0){$('crcl').innerHTML=fmt(res0.crcl,0)+'<small>mL/phút</small>';$('egfr').textContent=fmt(res0.egfr,0)+' mL/phút/1,73 m²';$('stage').textContent=res0.stg;$('wused').textContent='Cockcroft-Gault dùng '+res0.wl+'; creatinin '+fmt(res0.scrmg,2)+' mg/dL.'+(res&&res.man?' Liều đang tính theo mức lọc nhập tay '+fmt(res.crcl,0)+' mL/phút.':'')}
   else{$('crcl').innerHTML='–<small>mL/phút</small>';$('egfr').textContent='–';$('stage').textContent='–';$('wused').textContent='Cần tuổi, cân nặng và creatinin để tính.'}
   $('sample').hidden=!isSample;
   const h=head(d,ri,res),ds=doseFor(d,ri,res);
   $('regbox').style.display=d.regs.length>1?'':'none';
-  $('dosek').textContent=st.rrt!=='none'?'Liều khuyến cáo khi '+(h.lab||RRT[st.rrt]):'Liều khuyến cáo cho bệnh nhân này'+(h.lab?' ('+h.lab+' mL/phút)':'');
+  $('dosek').textContent=st.rrt!=='none'?'Liều khuyến cáo khi '+(h.lab||RRT[st.rrt]):'Liều khuyến cáo cho bệnh nhân này'+(h.lab?' ('+h.lab+' mL/phút'+(res&&res.man?', mức lọc nhập tay '+fmt(res.crcl,0):'')+')':'');
   $('dosetxt').textContent=h.txt;
   $('dosesrc').innerHTML=h.g?`Căn cứ chính: <a href="${GURL}" target="_blank" rel="noopener">HD BV Lão khoa TW 2021</a>, trang ${esc(G[d.id].p)}, mục ${esc(tag(h.e.s))}; phác đồ ${esc(h.e.r)}.`:(h.why?esc(h.why)+' Liều theo nguồn tham khảo bên dưới.':'');
   $('gother').innerHTML=h.g&&h.rest.length?'<h3 class="bh">Các tài liệu khác trong hướng dẫn BVLKTW</h3><ul class="src">'+h.rest.map(o=>`<li><b>${esc(tag(o.e.s))}</b>, ${esc(o.e.r)}: ${esc(o.t)}</li>`).join('')+'</ul>':'';
@@ -548,11 +566,13 @@ function render(){
   drawRuler(rreg,res,ri2);
   $('rulercap').textContent=st.rrt!=='none'?'Bệnh nhân đang '+RRT[st.rrt].toLowerCase()+': liều theo phương thức lọc, không theo thước CrCl.':'Thước CrCl (mL/phút) theo '+(ge?'HD BVLKTW, '+tag(ge.s):'nguồn tham khảo')+' cho '+d.n+'. Ô xanh là mức của bệnh nhân.';
   $('alltbl').tBodies[0].innerHTML=D.map(x=>{const y=head(x,0,res);return`<tr><td>${esc(x.n)}</td><td>${esc(y.txt)}</td><td>${y.g?'BVLKTW, '+esc(y.e.s):'Tham khảo'}</td><td>${DIFF[x.id]||x.warn?'<span class="tag w">Có lưu ý</span>':''}</td></tr>`}).join('');
-  last={res,d,h,ds};
+  last={res:res0,eff:res,d,h,ds};
   try{if(!isSample)localStorage.setItem('lks-state',JSON.stringify(st))}catch(e){}
 }
 
-function upd(k,v){st[k]=v;if(k!=='drug'&&k!=='reg'&&k!=='rrt')isSample=false;render()}
+function upd(k,v){st[k]=v;if(k!=='drug'&&k!=='reg'&&k!=='rrt')isSample=false;if(['age','wt','ht','scr','sex','unit','wb'].indexOf(k)>=0){st.gman=false;st.gfr=''}render()}
+$('gfr').addEventListener('input',e=>{const v=e.target.value;isSample=false;st.gfr=v;st.gman=v!=='';render()});
+$('gfrauto').addEventListener('click',()=>{st.gman=false;st.gfr='';render();$('gfr').focus()});
 ['age','wt','ht','scr'].forEach(id=>$(id).addEventListener('input',e=>upd(id,e.target.value)));
 $('wb').addEventListener('change',e=>{isSample=false;upd('wb',e.target.value)});
 $('rrt').addEventListener('change',e=>upd('rrt',e.target.value));
@@ -560,10 +580,10 @@ $('drug').addEventListener('change',e=>{st.drug=e.target.value;st.reg=0;fillReg(
 $('reg').addEventListener('change',e=>upd('reg',+e.target.value));
 $('sex').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setSeg('sex',b.dataset.v);isSample=false;upd('sex',b.dataset.v)});
 $('unit').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.v===st.unit)return;const v=+st.scr;if(v>0)st.scr=b.dataset.v==='mg'?+(v/88.4).toFixed(2):Math.round(v*88.4);$('scr').value=st.scr;setSeg('unit',b.dataset.v);isSample=false;upd('unit',b.dataset.v)});
-$('reset').addEventListener('click',()=>{st={...EX,age:'',wt:'',ht:'',scr:'',drug:st.drug,reg:st.reg};isSample=false;try{localStorage.removeItem('lks-state')}catch(e){}fill();render();$('age').focus()});
+$('reset').addEventListener('click',()=>{st={...EX,age:'',wt:'',ht:'',scr:'',gfr:'',gman:false,drug:st.drug,reg:st.reg};isSample=false;try{localStorage.removeItem('lks-state')}catch(e){}fill();render();$('age').focus()});
 $('copy').addEventListener('click',async()=>{
   const {res,d,h:hh,ds}=last;const sx=st.sex==='f'?'nữ':'nam',u=st.unit==='umol'?'µmol/L':'mg/dL';
-  let t=`BN ${sx}, ${st.age} tuổi, ${st.wt} kg, creatinin ${st.scr} ${u}.`+(res?` CrCl (Cockcroft-Gault) ≈ ${fmt(res.crcl,0)} mL/phút; eGFR CKD-EPI 2021 ≈ ${fmt(res.egfr,0)} mL/phút/1,73 m² (${res.stg}).`:'')+(st.rrt!=='none'?` Đang ${RRT[st.rrt]}.`:'');
+  let t=`BN ${sx}, ${st.age} tuổi, ${st.wt} kg, creatinin ${st.scr} ${u}.`+(res?` CrCl (Cockcroft-Gault) ≈ ${fmt(res.crcl,0)} mL/phút; eGFR CKD-EPI 2021 ≈ ${fmt(res.egfr,0)} mL/phút/1,73 m² (${res.stg}).`:'')+(last.eff&&last.eff.man?` Mức lọc cầu thận dùng để chỉnh liều (nhập tay): ${fmt(last.eff.crcl,0)} mL/phút.`:'')+(st.rrt!=='none'?` Đang ${RRT[st.rrt]}.`:'');
   t+=`\n${d.n}: ${hh.txt}`;
   if(hh.g){t+=`\nCăn cứ chính: ${GSRC}, trang ${G[d.id].p}, ${tag(hh.e.s)} (${hh.e.r}).`;hh.rest.forEach(o=>{t+=`\n- ${tag(o.e.s)}, ${o.e.r}: ${o.t}`})}
   else{t+=`\n${hh.why}`;d.basis.forEach(s=>{t+=`\n- ${s[0]}: ${s[1]}`})}
